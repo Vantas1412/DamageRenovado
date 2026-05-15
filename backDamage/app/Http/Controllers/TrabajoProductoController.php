@@ -15,32 +15,62 @@ class TrabajoProductoController extends Controller
     }
 
     // POST /api/trabajo-productos
-    public function store(Request $request)
+        public function store(Request $request)
     {
         $validated = $request->validate([
-            'trabajo_id'      => 'required|exists:trabajos,id',
-            'producto_id'     => 'required|exists:productos,id',
-            'cantidad'        => 'required|integer|min:1',
-            'precio_unitario' => 'nullable|numeric|min:0',
+            'nombre_cliente' => 'nullable|string|max:255',
+            'descripcion'    => 'nullable|string',
+            'fecha_inicio'   => 'nullable|date',
+            'fecha_entrega'  => 'nullable|date',
+            'descuento'      => 'nullable|numeric|min:0',
+            'adicional'      => 'nullable|numeric|min:0',
+            'productos'      => 'nullable|array',
+            'productos.*.producto_id'     => 'required|exists:productos,id',
+            'productos.*.cantidad'        => 'required|integer|min:1',
+            'productos.*.tipo_precio'     => 'required|in:unidad,docena,cien',   // ← AÑADIDO
+            'productos.*.precio_unitario' => 'nullable|numeric|min:0',
         ]);
 
-        // Resolve unit price from product catalog if not provided
-        $precio = $validated['precio_unitario']
-            ?? Producto::find($validated['producto_id'])->precio;
-
-        $tp = TrabajoProducto::create([
-            'trabajo_id'      => $validated['trabajo_id'],
-            'producto_id'     => $validated['producto_id'],
-            'cantidad'        => $validated['cantidad'],
-            'precio_unitario' => $precio,
-            'total_linea'     => round($precio * $validated['cantidad'], 2),
+        $trabajo = Trabajo::create([
+            'nombre_cliente' => $validated['nombre_cliente'] ?? null,
+            'descripcion'    => $validated['descripcion'] ?? null,
+            'fecha_inicio'   => $validated['fecha_inicio'] ?? null,
+            'fecha_entrega'  => $validated['fecha_entrega'] ?? null,
+            'descuento'      => $validated['descuento'] ?? 0,
+            'adicional'      => $validated['adicional'] ?? 0,
+            'subtotal'       => 0,
+            'total_final'    => 0,
+            'pagado'         => 0,
         ]);
 
-        // Explicit recalculation — does not rely on model hooks
-        $tp->trabajo->recalcularTotales();
+        if (!empty($validated['productos'])) {
+            foreach ($validated['productos'] as $item) {
+                $producto = Producto::find($item['producto_id']);
 
-        $tp->load(['trabajo', 'producto']);
-        return response()->json($tp, 201);
+                if (!$producto || !$producto->tienePrecioTipo($item['tipo_precio'])) {
+                    return response()->json([
+                        'error' => "El producto #{$item['producto_id']} no tiene precio por {$item['tipo_precio']}"
+                    ], 422);
+                }
+
+                $precio_unitario = $item['precio_unitario'] ?? $producto->getPrecioPorTipo($item['tipo_precio']);
+                $total_linea = round($precio_unitario * $item['cantidad'], 2);
+
+                TrabajoProducto::create([
+                    'trabajo_id'      => $trabajo->id,
+                    'producto_id'     => $item['producto_id'],
+                    'cantidad'        => $item['cantidad'],
+                    'tipo_precio'     => $item['tipo_precio'],      // ← GUARDADO
+                    'precio_unitario' => $precio_unitario,
+                    'total_linea'     => $total_linea,
+                ]);
+            }
+        }
+
+        $trabajo->recalcularTotales();
+        $trabajo->load('productos.producto');
+
+        return response()->json($trabajo, 201);
     }
 
     // GET /api/trabajo-productos/{id}
@@ -49,47 +79,116 @@ class TrabajoProductoController extends Controller
         $tp = TrabajoProducto::with(['trabajo', 'producto'])->find($id);
         if (!$tp) return response()->json(['error' => 'Registro no encontrado'], 404);
 
+        // Incluir información adicional del producto
+        $tp->producto->precios_disponibles = $tp->producto->getTiposPrecioDisponibles();
+
         return response()->json($tp);
     }
 
     // PUT /api/trabajo-productos/{id}
     public function update(Request $request, $id)
     {
-        $tp = TrabajoProducto::find($id);
-        if (!$tp) return response()->json(['error' => 'Registro no encontrado'], 404);
+        $trabajo = Trabajo::findOrFail($id);
 
         $validated = $request->validate([
-            'cantidad'        => 'sometimes|integer|min:1',
-            'precio_unitario' => 'sometimes|numeric|min:0',
+            'nombre_cliente' => 'nullable|string|max:255',
+            'descripcion'    => 'nullable|string',
+            'fecha_inicio'   => 'nullable|date',
+            'fecha_entrega'  => 'nullable|date',
+            'descuento'      => 'nullable|numeric|min:0',
+            'adicional'      => 'nullable|numeric|min:0',
+            'productos'      => 'nullable|array',
+            'productos.*.producto_id'     => 'required|exists:productos,id',
+            'productos.*.cantidad'        => 'required|integer|min:1',
+            'productos.*.tipo_precio'     => 'required|in:unidad,docena,cien',   // ← AÑADIDO
+            'productos.*.precio_unitario' => 'nullable|numeric|min:0',
         ]);
 
-        // Recompute total_linea using the final merged values
-        $cantidad = $validated['cantidad']        ?? $tp->cantidad;
-        $precio   = $validated['precio_unitario'] ?? $tp->precio_unitario;
-        $validated['total_linea'] = round($precio * $cantidad, 2);
+        $trabajo->update($request->only([
+            'nombre_cliente', 'descripcion', 'fecha_inicio', 'fecha_entrega',
+            'descuento', 'adicional'
+        ]));
 
-        $tp->update($validated);
+        if (isset($validated['productos'])) {
+            // Eliminar productos actuales
+            $trabajo->productos()->delete();
 
-        // Explicit recalculation — does not rely on model hooks
-        $tp->trabajo->recalcularTotales();
+            foreach ($validated['productos'] as $item) {
+                $producto = Producto::find($item['producto_id']);
 
-        $tp->load(['trabajo', 'producto']);
-        return response()->json($tp);
+                if (!$producto || !$producto->tienePrecioTipo($item['tipo_precio'])) {
+                    return response()->json([
+                        'error' => "El producto #{$item['producto_id']} no tiene precio por {$item['tipo_precio']}"
+                    ], 422);
+                }
+
+                $precio_unitario = $item['precio_unitario'] ?? $producto->getPrecioPorTipo($item['tipo_precio']);
+                $total_linea = round($precio_unitario * $item['cantidad'], 2);
+
+                TrabajoProducto::create([
+                    'trabajo_id'      => $trabajo->id,
+                    'producto_id'     => $item['producto_id'],
+                    'cantidad'        => $item['cantidad'],
+                    'tipo_precio'     => $item['tipo_precio'],      // ← GUARDADO
+                    'precio_unitario' => $precio_unitario,
+                    'total_linea'     => $total_linea,
+                ]);
+            }
+        }
+
+        $trabajo->recalcularTotales();
+        $trabajo->load('productos.producto');
+
+        return response()->json($trabajo);
     }
+
 
     // DELETE /api/trabajo-productos/{id}
     public function destroy($id)
     {
-        // Eagerly load trabajo BEFORE deleting so the relation is still accessible
         $tp = TrabajoProducto::with('trabajo')->find($id);
         if (!$tp) return response()->json(['error' => 'Registro no encontrado'], 404);
 
         $trabajo = $tp->trabajo;
         $tp->delete();
 
-        // Explicit recalculation after the row is gone
+        // Recalcular totales después de eliminar
         $trabajo->recalcularTotales();
 
         return response()->json(['mensaje' => 'Producto eliminado del trabajo']);
+    }
+
+    /**
+     * Cambiar el tipo de precio de una línea existente
+     */
+    public function cambiarTipoPrecio(Request $request, $id)
+    {
+        $tp = TrabajoProducto::find($id);
+        if (!$tp) return response()->json(['error' => 'Registro no encontrado'], 404);
+
+        $validated = $request->validate([
+            'tipo_precio' => 'required|in:unidad,docena,cien',
+        ]);
+
+        $producto = $tp->producto;
+        
+        if (!$producto->tienePrecioTipo($validated['tipo_precio'])) {
+            return response()->json([
+                'error' => "El precio por {$validated['tipo_precio']} no está disponible para este producto"
+            ], 422);
+        }
+
+        $nuevoPrecio = $producto->getPrecioPorTipo($validated['tipo_precio']);
+        
+        $tp->update([
+            'tipo_precio' => $validated['tipo_precio'],
+            'precio_unitario' => $nuevoPrecio,
+            'total_linea' => round($nuevoPrecio * $tp->cantidad, 2),
+        ]);
+
+        $tp->trabajo->recalcularTotales();
+        $tp->load(['trabajo', 'producto']);
+
+        return response()->json($tp);
     }
 }

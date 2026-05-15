@@ -1,7 +1,9 @@
 // src/App.tsx
 import { Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { useState } from "react";
-import { AuthContext, useAuth } from "./context/AuthContext";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { ThemeProvider, ThemeToggle } from "./context/ThemeContext";
+import DamageLogo, { DamageWordmark } from "./components/DamageLogo";
 import Inicio from "./pages/inicio/Inicio";
 import Productos from "./pages/productos/Productos";
 import Contactos from "./pages/contactos/Contactos";
@@ -10,62 +12,65 @@ import AdminPanel from "./pages/admin/AdminPanel";
 
 export { useAuth } from "./context/AuthContext";
 
-export type Product = {
-  id: string; nombre: string; categoria: string;
-  precio: number; descripcion: string; imagen?: string;
-};
-
-/* ─── CSS Global (inyectado una sola vez) ───────────────────── */
-const globalStyles = `
-  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:ital,wght@0,400;0,600;1,400&display=swap');
-
-  :root {
-    --damage-black:   #111109;
-    --damage-carbon:  #1a1a14;
-    --damage-charcoal:#2a2a20;
-    --damage-sand:    #C9A96E;
-    --damage-sand-lt: #dfc99a;
-    --damage-sand-dk: #9a7a48;
-    --damage-cream:   #f0e6d0;
-    --damage-muted:   rgba(201, 169, 110, 0.45);
-    --damage-border:  rgba(201, 169, 110, 0.15);
-    --damage-border-md: rgba(201, 169, 110, 0.3);
-  }
-
-  * { box-sizing: border-box; }
-
-  body {
-    background-color: var(--damage-black);
-    color: var(--damage-cream);
-    font-family: 'Barlow', sans-serif;
-    margin: 0;
-  }
-
-  /* Scrollbar */
-  ::-webkit-scrollbar { width: 6px; }
-  ::-webkit-scrollbar-track { background: var(--damage-black); }
-  ::-webkit-scrollbar-thumb { background: var(--damage-sand-dk); border-radius: 3px; }
-
-  /* Selección */
-  ::selection { background: var(--damage-sand); color: var(--damage-black); }
-`;
-
-function GlobalStyles() {
-  return <style dangerouslySetInnerHTML={{ __html: globalStyles }} />;
-}
-
 /* ─── Route Guard ───────────────────────────────────────────── */
 function PrivateRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated } = useAuth();
+  const { user, isLoading } = useAuth();
   const location = useLocation();
-  if (!isAuthenticated)
-    return <Navigate to="/admin/login" state={{ from: location }} replace />;
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen" style={{ background: "var(--bg-base)" }}>
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2" style={{ borderColor: "var(--color-sand)" }} />
+      </div>
+    );
+  }
+
+  if (!user) return <Navigate to="/admin/login" state={{ from: location }} replace />;
   return <>{children}</>;
 }
 
-/* ─── Navbar ────────────────────────────────────────────────── */
+/* ─── Social icons ──────────────────────────────────────────── */
+const IconFacebook  = () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 2h-3a5 5 0 00-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 011-1h3z"/></svg>;
+const IconTiktok    = () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 12a4 4 0 104 4V4a5 5 0 005 5"/></svg>;
+const IconWhatsapp  = () => <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z"/></svg>;
+
+const SOCIAL_LINKS = [
+  { label: "Facebook",  Icon: IconFacebook,  href: import.meta.env.VITE_FACEBOOK_URL  || "#" },
+  { label: "TikTok",    Icon: IconTiktok,    href: import.meta.env.VITE_TIKTOK_URL    || "#" },
+  { label: "WhatsApp",  Icon: IconWhatsapp,  href: `https://wa.me/${import.meta.env.VITE_WHATSAPP_NUMBER || "591700000000"}` },
+];
+
+/* ─── Social icon button (reutilizable) ─────────────────────── */
+function SocialIconLink({ label, Icon, href }: { label: string; Icon: () => JSX.Element; href: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={label}
+      className="inline-flex items-center justify-center w-8 h-8 rounded border transition-all duration-200 hover:scale-110"
+      style={{ borderColor: "var(--border-md)", color: "var(--color-sand-dk)" }}
+      onMouseEnter={e => {
+        const el = e.currentTarget as HTMLAnchorElement;
+        el.style.color = "var(--color-sand)";
+        el.style.borderColor = "var(--color-sand)";
+        el.style.background = "var(--border)";
+      }}
+      onMouseLeave={e => {
+        const el = e.currentTarget as HTMLAnchorElement;
+        el.style.color = "var(--color-sand-dk)";
+        el.style.borderColor = "var(--border-md)";
+        el.style.background = "transparent";
+      }}
+    >
+      <Icon />
+    </a>
+  );
+}
+
+/* ─── Navbar ─────────────────────────────────────────────────── */
 function Navbar() {
-  const { isAuthenticated, logout } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -74,21 +79,24 @@ function Navbar() {
   const isActive = (path: string) => location.pathname === path;
 
   const linkClass = (path: string) =>
-    isActive(path)
-      ? "nav-link nav-link--active"
-      : "nav-link";
+    `text-[11px] font-semibold uppercase tracking-[0.16em] px-3 py-2 rounded transition-colors cursor-pointer select-none ${
+      isActive(path)
+        ? "bg-[var(--color-sand)] text-[var(--bg-base)]"
+        : "text-[var(--color-muted)] hover:text-[var(--color-sand)] hover:bg-[var(--border)]"
+    }`;
 
   const Links = () => (
     <>
-      <button className={linkClass("/")} onClick={() => nav("/")}>Inicio</button>
-      <button className={linkClass("/productos")} onClick={() => nav("/productos")}>Productos</button>
-      <button className={linkClass("/contacto")} onClick={() => nav("/contacto")}>Contacto</button>
-      {!isAuthenticated ? (
-        <button className={linkClass("/admin/login")} onClick={() => nav("/admin/login")}>Admin</button>
-      ) : (
+      <button className={linkClass("/")}           onClick={() => nav("/")}>Inicio</button>
+      <button className={linkClass("/productos")}  onClick={() => nav("/productos")}>Productos</button>
+      <button className={linkClass("/contacto")}   onClick={() => nav("/contacto")}>Contacto</button>
+      {user && (
         <>
           <button className={linkClass("/admin")} onClick={() => nav("/admin")}>Panel</button>
-          <button className="nav-link nav-link--danger" onClick={() => { logout(); navigate("/"); }}>
+          <button
+            className="text-[11px] font-semibold uppercase tracking-[0.16em] px-3 py-2 rounded transition-colors cursor-pointer text-red-400/70 hover:text-red-400 hover:bg-red-400/10"
+            onClick={() => { logout(); navigate("/"); setMenuOpen(false); }}
+          >
             Salir
           </button>
         </>
@@ -97,233 +105,132 @@ function Navbar() {
   );
 
   return (
-    <>
-      <style>{`
-        .navbar {
-          position: sticky;
-          top: 0;
-          z-index: 50;
-          background: rgba(17, 17, 9, 0.92);
-          backdrop-filter: blur(12px);
-          border-bottom: 1px solid var(--damage-border);
-        }
-        .navbar-inner {
-          max-width: 1200px;
-          margin: 0 auto;
-          padding: 0 1.5rem;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          height: 64px;
-        }
-        .brand {
-          display: flex;
-          align-items: center;
-          gap: 12px;
-          background: none;
-          border: none;
-          cursor: pointer;
-          padding: 0;
-          text-decoration: none;
-        }
-        .brand-logo {
-          width: 38px;
-          height: 38px;
-          border-radius: 4px;
-          object-fit: cover;
-          border: 1px solid var(--damage-border-md);
-        }
-        .brand-text {
-          display: none;
-          flex-direction: column;
-          line-height: 1;
-        }
-        @media (min-width: 480px) { .brand-text { display: flex; } }
-        .brand-name {
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: 20px;
-          letter-spacing: 0.12em;
-          color: var(--damage-cream);
-        }
-        .brand-name span { color: var(--damage-sand); }
-        .brand-sub {
-          font-family: 'Barlow', sans-serif;
-          font-size: 9px;
-          letter-spacing: 0.22em;
-          text-transform: uppercase;
-          color: var(--damage-sand-dk);
-          margin-top: 2px;
-        }
-        .nav-links {
-          display: none;
-          align-items: center;
-          gap: 4px;
-        }
-        @media (min-width: 768px) { .nav-links { display: flex; } }
-        .nav-link {
-          background: none;
-          border: none;
-          cursor: pointer;
-          font-family: 'Barlow', sans-serif;
-          font-size: 13px;
-          font-weight: 600;
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-          padding: 6px 14px;
-          border-radius: 2px;
-          color: rgba(201,169,110,0.55);
-          transition: color 0.2s, background 0.2s;
-        }
-        .nav-link:hover {
-          color: var(--damage-sand);
-          background: rgba(201,169,110,0.07);
-        }
-        .nav-link--active {
-          color: var(--damage-black) !important;
-          background: var(--damage-sand) !important;
-        }
-        .nav-link--danger {
-          color: rgba(220,80,60,0.7);
-        }
-        .nav-link--danger:hover {
-          color: #e05040;
-          background: rgba(220,80,60,0.08);
-        }
-        .hamburger {
-          display: flex;
-          background: none;
-          border: none;
-          cursor: pointer;
-          padding: 8px;
-          color: var(--damage-sand);
-        }
-        @media (min-width: 768px) { .hamburger { display: none; } }
-        .mobile-drawer {
-          overflow: hidden;
-          transition: max-height 0.3s ease;
-          border-top: 1px solid var(--damage-border);
-        }
-        .mobile-drawer-inner {
-          padding: 12px 1.5rem 16px;
-          display: flex;
-          flex-direction: column;
-          gap: 4px;
-        }
-        .mobile-drawer .nav-link {
-          text-align: left;
-          padding: 10px 14px;
-        }
-      `}</style>
+    <nav
+      className="sticky top-0 z-50 backdrop-blur-md border-b"
+      style={{ background: "var(--navbar-bg)", borderColor: "var(--border)", transition: "background 0.4s ease" }}
+    >
+      <div className="w-full px-5 flex items-center justify-between h-20">
 
-      <nav className="navbar">
-        <div className="navbar-inner">
-          <button className="brand" onClick={() => nav("/")}>
-            <img src="/logo.jpeg" alt="Damage Sublimación" className="brand-logo" />
-            <div className="brand-text">
-              <span className="brand-name">D<span>AMAGE</span></span>
-              <span className="brand-sub">Sublimación · Bolivia</span>
-            </div>
-          </button>
-
-          <div className="nav-links">
-            <Links />
+        {/* Brand */}
+        <button className="flex items-center gap-3" onClick={() => nav("/")}>
+          <DamageLogo size={52} />
+          <div className="hidden sm:flex flex-col gap-0.5 leading-none">
+            <DamageWordmark height={25} />
+            <span className="font-['Barlow'] text-[6px] font-semibold tracking-[0.22em] uppercase" style={{ color: "var(--color-sand-dk)" }}>
+              Sublimación,Artes Graficas
+            </span>
           </div>
+        </button>
 
+        {/* Desktop nav */}
+        <div className="hidden md:flex items-center gap-1">
+          <Links />
+          {/* Separador */}
+          <div className="w-px h-5 mx-3" style={{ background: "var(--border-md)" }} />
+          {/* Social icons */}
+          {SOCIAL_LINKS.map((s) => (
+            <SocialIconLink key={s.label} {...s} />
+          ))}
+          {/* Separador */}
+          <div className="w-px h-5 mx-3" style={{ background: "var(--border-md)" }} />
+          {/* Botón de tema */}
+          <ThemeToggle />
+        </div>
+
+        {/* Mobile: theme toggle + hamburger */}
+        <div className="md:hidden flex items-center gap-3 shrink-0">
+          <ThemeToggle />
           <button
-            className="hamburger"
+            className="p-2"
+            style={{ color: "var(--color-sand)" }}
             onClick={() => setMenuOpen(v => !v)}
             aria-label="Menú"
           >
-            <svg width="22" height="22" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               {menuOpen
                 ? <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                : <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              }
+                : <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />}
             </svg>
           </button>
         </div>
+      </div>
 
-        <div className="mobile-drawer" style={{ maxHeight: menuOpen ? "300px" : "0" }}>
-          <div className="mobile-drawer-inner">
-            <Links />
+      {/* Mobile menu */}
+      <div
+        className={`md:hidden overflow-hidden transition-all duration-300 ${menuOpen ? "max-h-80 border-t" : "max-h-0"}`}
+        style={{ borderColor: "var(--border)" }}
+      >
+        <div className="px-4 py-3 flex flex-col gap-1">
+          <Links />
+          {/* Social icons en mobile */}
+          <div className="flex items-center gap-2 pt-2 border-t mt-1" style={{ borderColor: "var(--border)" }}>
+            <span className="text-[9px] font-semibold tracking-[0.2em] uppercase mr-1" style={{ color: "var(--color-sand-dk)" }}>Síguenos</span>
+            {SOCIAL_LINKS.map((s) => (
+              <SocialIconLink key={s.label} {...s} />
+            ))}
           </div>
         </div>
-      </nav>
-    </>
+      </div>
+    </nav>
   );
 }
 
-/* ─── Footer ────────────────────────────────────────────────── */
+/* ─── Footer ─────────────────────────────────────────────────── */
 function Footer() {
   const year = new Date().getFullYear();
+  const navigate = useNavigate();
+
   return (
-    <>
-      <style>{`
-        .footer {
-          border-top: 1px solid var(--damage-border);
-          background: var(--damage-black);
-          padding: 24px 1.5rem;
-        }
-        .footer-inner {
-          max-width: 1200px;
-          margin: 0 auto;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 12px;
-        }
-        @media (min-width: 640px) {
-          .footer-inner {
-            flex-direction: row;
-            justify-content: space-between;
-          }
-        }
-        .footer-brand {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-        }
-        .footer-logo {
-          width: 26px;
-          height: 26px;
-          border-radius: 3px;
-          object-fit: cover;
-          opacity: 0.85;
-          border: 1px solid var(--damage-border-md);
-        }
-        .footer-name {
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: 16px;
-          letter-spacing: 0.12em;
-          color: var(--damage-cream);
-        }
-        .footer-name span { color: var(--damage-sand); }
-        .footer-copy {
-          font-family: 'Barlow', sans-serif;
-          font-size: 11px;
-          letter-spacing: 0.1em;
-          text-transform: uppercase;
-          color: var(--damage-sand-dk);
-        }
-        /* Separator line above footer */
-        .footer-rule {
-          width: 40px;
-          height: 2px;
-          background: var(--damage-sand);
-          margin: 0 auto 0;
-          opacity: 0.4;
-        }
-      `}</style>
-      <footer className="footer">
-        <div className="footer-inner">
-          <div className="footer-brand">
-            <img src="/logo.jpeg" alt="Damage Sublimación" className="footer-logo" />
-            <span className="footer-name">D<span>AMAGE</span> Sublimación</span>
+    <footer
+      className="border-t py-8 px-5"
+      style={{ borderColor: "var(--border)", background: "var(--bg-carbon)", transition: "background 0.4s ease" }}
+    >
+      <div className="w-full px-5 flex flex-col gap-6">
+
+        {/* Top row */}
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <button className="flex items-center gap-3" onClick={() => navigate("/")}>
+            <DamageLogo size={48} />
+            <div className="flex flex-col gap-0.5 leading-none">
+              <DamageWordmark height={20} />
+              <span className="font-['Barlow'] text-[9px] tracking-[0.2em] uppercase font-semibold" style={{ color: "var(--color-sand-dk)" }}>Sublimación · Bolivia</span>
+            </div>
+          </button>
+
+          {/* Social */}
+          <div className="flex items-center gap-2">
+            <span className="text-[9px] font-semibold tracking-[0.2em] uppercase mr-1" style={{ color: "var(--color-sand-dk)" }}>Síguenos</span>
+            {SOCIAL_LINKS.map((s) => (
+              <SocialIconLink key={s.label} {...s} />
+            ))}
           </div>
-          <span className="footer-copy">© {year} · Bolivia · Todos los derechos reservados</span>
         </div>
-      </footer>
-    </>
+
+        {/* Divider */}
+        <div className="border-t" style={{ borderColor: "var(--border)" }} />
+
+        {/* Bottom row */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
+          <div className="flex gap-4">
+            {(["/", "/productos", "/contacto"] as const).map((path, i) => (
+              <button
+                key={path}
+                className="text-[10px] font-semibold tracking-wider uppercase transition-colors"
+                style={{ color: "var(--color-sand-dk)" }}
+                onClick={() => navigate(path)}
+                onMouseEnter={e => (e.currentTarget.style.color = "var(--color-sand)")}
+                onMouseLeave={e => (e.currentTarget.style.color = "var(--color-sand-dk)")}
+              >
+                {["Inicio", "Productos", "Contacto"][i]}
+              </button>
+            ))}
+          </div>
+          <span className="font-['Barlow'] text-[10px] tracking-widest uppercase" style={{ color: "var(--color-sand-dk)" }}>
+            © {year} · La Paz, Bolivia
+          </span>
+        </div>
+      </div>
+    </footer>
   );
 }
 
@@ -338,32 +245,34 @@ function PublicLayout({ children }: { children: React.ReactNode }) {
   );
 }
 
+/* ─── Login Route ───────────────────────────────────────────── */
 function LoginRoute() {
-  const { isAuthenticated } = useAuth();
-  if (isAuthenticated) return <Navigate to="/admin" replace />;
+  const { user, isLoading } = useAuth();
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen" style={{ background: "var(--bg-base)" }}>
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2" style={{ borderColor: "var(--color-sand)" }} />
+      </div>
+    );
+  }
+  if (user) return <Navigate to="/admin" replace />;
   return <PublicLayout><Login /></PublicLayout>;
 }
 
-/* ─── App ────────────────────────────────────────────────────── */
+/* ─── App ───────────────────────────────────────────────────── */
 export default function App() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const login = (u: string, p: string): boolean => {
-    if (u === "admin" && p === "admin") { setIsAuthenticated(true); return true; }
-    return false;
-  };
-  const logout = () => setIsAuthenticated(false);
-
   return (
-    <AuthContext.Provider value={{ isAuthenticated, login, logout }}>
-      <GlobalStyles />
-      <Routes>
-        <Route path="/" element={<PublicLayout><Inicio /></PublicLayout>} />
-        <Route path="/productos" element={<PublicLayout><Productos /></PublicLayout>} />
-        <Route path="/contacto" element={<PublicLayout><Contactos /></PublicLayout>} />
-        <Route path="/admin/login" element={<LoginRoute />} />
-        <Route path="/admin" element={<PrivateRoute><AdminPanel /></PrivateRoute>} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </AuthContext.Provider>
+    <ThemeProvider>
+      <AuthProvider>
+        <Routes>
+          <Route path="/"            element={<PublicLayout><Inicio /></PublicLayout>} />
+          <Route path="/productos"   element={<PublicLayout><Productos /></PublicLayout>} />
+          <Route path="/contacto"    element={<PublicLayout><Contactos /></PublicLayout>} />
+          <Route path="/admin/login" element={<LoginRoute />} />
+          <Route path="/admin"       element={<PrivateRoute><AdminPanel /></PrivateRoute>} />
+          <Route path="*"            element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

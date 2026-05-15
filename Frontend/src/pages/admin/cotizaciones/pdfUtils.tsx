@@ -2,12 +2,12 @@ import { pdf } from "@react-pdf/renderer";
 import CotizacionPDF from "./CotizacionPDF";
 import { apiService } from "../../../services/apiService";
 import type { CotizacionWithRelaciones } from "../../../types/types";
+import { getWordmarkDataUrl } from "../../../utils/pdfWordmark";
 
 export async function descargarCotizacionPDF(cot: CotizacionWithRelaciones) {
   // Asegura que cada producto tenga sus imágenes cargadas
   const productosCompletos = await Promise.all(
     (cot.productos ?? []).map(async (cp) => {
-      // Si ya tiene imagenes, se salta. Si no, pide el producto completo.
       if (cp.producto && cp.producto.imagenes && cp.producto.imagenes.length > 0) {
         return cp;
       }
@@ -21,7 +21,13 @@ export async function descargarCotizacionPDF(cot: CotizacionWithRelaciones) {
     productos: productosCompletos,
   };
 
-  const blob = await pdf(<CotizacionPDF cotizacion={cotCompleta} />).toBlob();
+  // Generar wordmark dorado para el PDF
+  const wordmarkUrl = await getWordmarkDataUrl().catch(() => "");
+
+  const blob = await pdf(
+    <CotizacionPDF cotizacion={cotCompleta} wordmarkUrl={wordmarkUrl} />
+  ).toBlob();
+
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

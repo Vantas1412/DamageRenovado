@@ -47,6 +47,15 @@ function fmtDate(val: string | null | undefined): { day: string; month: string; 
   };
 }
 
+function formatTipoPrecio(tipo: string): string {
+  const mapa: Record<string, string> = {
+    unidad: "Unidad",
+    docena: "Docena",
+    cien:   "x100",
+  };
+  return mapa[tipo] ?? tipo;
+}
+
 // ── Styles ────────────────────────────────────────────────
 const s = StyleSheet.create({
   page: {
@@ -56,7 +65,6 @@ const s = StyleSheet.create({
     color: C.carbon,
   },
 
-  // ── Layout: left content + right sidebar ──
   body: {
     flexDirection: "row",
     flex: 1,
@@ -68,7 +76,7 @@ const s = StyleSheet.create({
     paddingRight: 16,
   },
   right: {
-    width: 160,
+    width: 150,
     padding: 16,
     paddingLeft: 8,
     display: "flex",
@@ -77,18 +85,70 @@ const s = StyleSheet.create({
     gap: 16,
   },
 
-  // ── Header bar ──
-  headerBar: {
+  // ── NUEVO: Barra de marca superior ──
+  brandHeader: {
     backgroundColor: C.carbon,
     flexDirection: "row",
     alignItems: "center",
-    gap: 0,
+    justifyContent: "space-between",
+    paddingHorizontal: 24,
+    paddingVertical: 14,
   },
-  // Arrow shape simulation via thick left border on a box
+  brandLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+  },
+  logoImg: {
+    width: 52,
+    height: 52,
+    objectFit: "contain",
+  },
+  wordmarkImg: {
+    width: 180,
+    height: 36,
+    objectFit: "contain",
+  },
+  wordmarkText: {
+    fontSize: 32,
+    fontFamily: "Helvetica-Bold",
+    color: C.cream,
+    letterSpacing: 2,
+  },
+  reciboNumBox: {
+    borderWidth: 1,
+    borderColor: C.sand,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minWidth: 90,
+    alignItems: "center",
+  },
+  reciboNumLabel: {
+    fontSize: 7,
+    color: C.sandDk,
+    textTransform: "uppercase",
+    letterSpacing: 1.2,
+    marginBottom: 2,
+  },
+  reciboNumValue: {
+    fontSize: 14,
+    fontFamily: "Helvetica-Bold",
+    color: C.sand,
+  },
+
+  // ── Barra de fecha (sub‑header) ──
+  dateBar: {
+    backgroundColor: C.charcoal,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingLeft: 16,
+    paddingRight: 24,
+    paddingVertical: 6,
+  },
   dateSection: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 0,
   },
   dateArrow: {
     backgroundColor: C.white,
@@ -132,14 +192,12 @@ const s = StyleSheet.create({
     fontFamily: "Helvetica-Bold",
     color: C.carbon,
   },
-  reciboTitle: {
-    flex: 1,
-    fontSize: 22,
+  reciboTitleSmall: {
+    fontSize: 15,
     fontFamily: "Helvetica-Bold",
     color: C.cream,
     letterSpacing: 1,
-    paddingLeft: 16,
-    paddingVertical: 6,
+    textTransform: "uppercase",
   },
 
   // ── Señor(a) row ──
@@ -165,7 +223,7 @@ const s = StyleSheet.create({
     paddingBottom: 1,
   },
 
-  // ── Main table ──
+  // ── Main table ── (sin cambios) ──
   table: {
     borderWidth: 1.5,
     borderColor: C.carbon,
@@ -177,50 +235,123 @@ const s = StyleSheet.create({
     flexDirection: "row",
     backgroundColor: C.charcoal,
   },
-  thDetalle: {
+  thNombre: {
     flex: 1,
-    padding: 7,
-    fontSize: 10,
+    padding: 6,
+    fontSize: 8,
     fontFamily: "Helvetica-BoldOblique",
     color: C.cream,
   },
-  thTotal: {
-    width: 90,
-    padding: 7,
-    fontSize: 10,
+  thCant: {
+    width: 32,
+    padding: 6,
+    fontSize: 8,
     fontFamily: "Helvetica-BoldOblique",
     color: C.cream,
     borderLeftWidth: 1,
     borderLeftColor: C.sandDk,
+    textAlign: "center",
   },
+  thTipo: {
+    width: 44,
+    padding: 6,
+    fontSize: 8,
+    fontFamily: "Helvetica-BoldOblique",
+    color: C.cream,
+    borderLeftWidth: 1,
+    borderLeftColor: C.sandDk,
+    textAlign: "center",
+  },
+  thPrecio: {
+    width: 62,
+    padding: 6,
+    fontSize: 8,
+    fontFamily: "Helvetica-BoldOblique",
+    color: C.cream,
+    borderLeftWidth: 1,
+    borderLeftColor: C.sandDk,
+    textAlign: "right",
+  },
+  thTotal: {
+    width: 62,
+    padding: 6,
+    fontSize: 8,
+    fontFamily: "Helvetica-BoldOblique",
+    color: C.cream,
+    borderLeftWidth: 1,
+    borderLeftColor: C.sandDk,
+    textAlign: "right",
+  },
+
   tableRow: {
     flexDirection: "row",
     borderTopWidth: 1,
     borderTopColor: C.grayLt,
-    minHeight: 22,
+    minHeight: 20,
     alignItems: "center",
     backgroundColor: C.white,
   },
-  cellDetalle: {
+  cellNombre: {
     flex: 1,
-    paddingHorizontal: 7,
-    paddingVertical: 4,
-    fontSize: 9,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    fontSize: 8,
     fontFamily: "Helvetica-Oblique",
     color: C.carbon,
   },
-  cellTotal: {
-    width: 90,
-    paddingHorizontal: 7,
-    paddingVertical: 4,
+  cellCant: {
+    width: 32,
+    paddingHorizontal: 4,
+    paddingVertical: 3,
     fontSize: 9,
     fontFamily: "Helvetica-Bold",
     color: C.carbon,
     borderLeftWidth: 1,
     borderLeftColor: C.grayLt,
+    textAlign: "center",
+  },
+  cellTipo: {
+    width: 44,
+    paddingHorizontal: 4,
+    paddingVertical: 3,
+    fontSize: 7,
+    fontFamily: "Helvetica-Bold",
+    color: C.sandDk,
+    borderLeftWidth: 1,
+    borderLeftColor: C.grayLt,
+    textAlign: "center",
+  },
+  cellPrecio: {
+    width: 62,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    fontSize: 8,
+    color: C.gray,
+    borderLeftWidth: 1,
+    borderLeftColor: C.grayLt,
+    textAlign: "right",
+  },
+  cellTotal: {
+    width: 62,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    fontSize: 9,
+    fontFamily: "Helvetica-Bold",
+    color: C.carbon,
+    borderLeftWidth: 1,
+    borderLeftColor: C.grayLt,
+    textAlign: "right",
+  },
+  cellDetalleSpan: {
+    flex: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    fontSize: 8,
+    fontFamily: "Helvetica-Oblique",
+    color: C.carbon,
   },
 
-  // ── Totals table at bottom ──
+  // ── Totals table ── (sin cambios) ──
   totalsTable: {
     borderWidth: 1.5,
     borderColor: C.carbon,
@@ -291,7 +422,7 @@ const s = StyleSheet.create({
     color: C.carbon,
   },
 
-  // ── Right sidebar ──
+  // ── Right sidebar (solo estado) ──
   estadoLabel: {
     fontSize: 11,
     fontFamily: "Helvetica-Bold",
@@ -307,7 +438,6 @@ const s = StyleSheet.create({
     paddingVertical: 14,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 14,
   },
   estadoText: {
     fontSize: 16,
@@ -317,63 +447,28 @@ const s = StyleSheet.create({
     textTransform: "uppercase",
     textAlign: "center",
   },
-  logoTextWrap: {
-    backgroundColor: C.carbon,
-    width: "100%",
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    alignItems: "center",
-    marginBottom: 8,
-  },
-  logoText: {
-    fontSize: 22,
-    fontFamily: "Helvetica-Bold",
-    color: C.cream,
-    letterSpacing: 3,
-  },
-  logoImg: {
-    width: 120,
-    height: 120,
-    objectFit: "contain",
-  },
 
-  // ── N° and footer ──
-  numRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 0,
-    paddingHorizontal: 24,
-    paddingTop: 8,
-    paddingBottom: 0,
-  },
-  numText: {
-    fontSize: 8,
-    color: C.sandDk,
-    fontFamily: "Helvetica-Bold",
-    letterSpacing: 1,
-  },
+  // ── Footer simplificado ──
   footer: {
     backgroundColor: C.carbon,
     padding: "6 24",
     flexDirection: "row",
-    justifyContent: "space-between",
+    justifyContent: "center",
     alignItems: "center",
-    marginTop: "auto",
   },
   footerText: { fontSize: 7, color: C.sandDk },
-  footerBrand: { fontSize: 8, color: C.sand, fontFamily: "Helvetica-Bold", letterSpacing: 1 },
 });
 
 // ── Props ─────────────────────────────────────────────────
 interface Props {
   trabajo: TrabajoWithRelaciones;
+  wordmarkUrl?: string;
 }
 
-const EMPTY_ROWS_MIN = 12; // fill up to this many rows
+const EMPTY_ROWS_MIN = 12;
 
 // ── Component ─────────────────────────────────────────────
-export default function ReciboPDF({ trabajo }: Props) {
+export default function ReciboPDF({ trabajo, wordmarkUrl }: Props) {
   const date = fmtDate(trabajo.created_at);
 
   const productos = trabajo.productos ?? [];
@@ -384,34 +479,41 @@ export default function ReciboPDF({ trabajo }: Props) {
     cantidad:        Number(tp.cantidad ?? 0),
   }));
 
-  // Use backend-computed fields from Trabajo type directly
-  const descuento = Number(trabajo.descuento    ?? 0);
-  const adicional = Number(trabajo.adicional    ?? 0);
-  const total     = Number(trabajo.total_final  ?? 0);
-  const pagado    = Number(trabajo.pagado       ?? 0);
-  const saldo     = Number(trabajo.saldo        ?? Math.max(0, total - pagado));
+  const descuento = Number(trabajo.descuento   ?? 0);
+  const adicional = Number(trabajo.adicional   ?? 0);
+  const total     = Number(trabajo.total_final ?? 0);
+  const pagado    = Number(trabajo.pagado      ?? 0);
+  const saldo     = Number(trabajo.saldo       ?? Math.max(0, total - pagado));
 
-  // Build rows: one per producto, rest empty
-  const emptyCount = Math.max(0, EMPTY_ROWS_MIN - productosNumericos.length);
+  const extraRows  = (descuento > 0 ? 1 : 0) + (adicional > 0 ? 1 : 0);
+  const emptyCount = Math.max(0, EMPTY_ROWS_MIN - productosNumericos.length - extraRows);
 
-  // Estado driven by pagado_completo (Trabajo interface boolean field)
   const isPaidFull    = trabajo.pagado_completo === true;
   const estadoDisplay = isPaidFull ? "CANCELADO" : "PENDIENTE";
-  const estadoBoxBg   = isPaidFull ? "#1c3325" : "#ffffff";
-  const estadoTextCol = isPaidFull ? "#4aa870"  : "#1a1a14";
+  const estadoBoxBg   = isPaidFull ? "#1c3325"   : "#ffffff";
+  const estadoTextCol = isPaidFull ? "#4aa870"   : "#1a1a14";
 
   return (
     <Document>
       <Page size="A4" style={s.page} orientation="landscape">
 
-        {/* ── N° row ── */}
-        <View style={s.numRow}>
-          <Text style={s.numText}>RECIBO N° {String(trabajo.id).padStart(4, "0")}</Text>
+        {/* ── 1. BARRA DE MARCA (LOGO + WORDMARK + N°) ── */}
+        <View style={s.brandHeader}>
+          <View style={s.brandLeft}>
+            <Image src="/logo.png" style={s.logoImg} />
+            {wordmarkUrl
+              ? <Image src={wordmarkUrl} style={s.wordmarkImg} />
+              : <Text style={s.wordmarkText}>DAMAGE</Text>
+            }
+          </View>
+          <View style={s.reciboNumBox}>
+            <Text style={s.reciboNumLabel}>Recibo N°</Text>
+            <Text style={s.reciboNumValue}>{String(trabajo.id).padStart(4, "0")}</Text>
+          </View>
         </View>
 
-        {/* ── Header bar ── */}
-        <View style={s.headerBar}>
-          {/* Date section */}
+        {/* ── 2. BARRA DE FECHA Y TÍTULO RECIBO (pequeño) ── */}
+        <View style={s.dateBar}>
           <View style={s.dateSection}>
             <View style={s.dateArrow}>
               <Text style={s.dateArrowText}>‹</Text>
@@ -426,66 +528,68 @@ export default function ReciboPDF({ trabajo }: Props) {
               <Text style={s.dateTextYear}>{date.year}</Text>
             </View>
           </View>
-          <Text style={s.reciboTitle}>RECIBO</Text>
+          <Text style={s.reciboTitleSmall}>RECIBO</Text>
         </View>
 
-        {/* ── Body: left + right ── */}
+        {/* ── 3. CUERPO ── */}
         <View style={s.body}>
-
           {/* LEFT */}
           <View style={s.left}>
-
             {/* Señor(a) */}
             <View style={s.señorRow}>
               <Text style={s.señorLabel}>Señor (a):</Text>
               <Text style={s.señorValue}>{trabajo.nombre_cliente ?? "—"}</Text>
             </View>
 
-            {/* Main table */}
+            {/* Tabla de productos */}
             <View style={s.table}>
-              {/* Head */}
               <View style={s.tableHead}>
-                <Text style={s.thDetalle}>Detalle</Text>
-                <Text style={s.thTotal}>Total:</Text>
+                <Text style={s.thNombre}>Producto</Text>
+                <Text style={s.thCant}>Cant.</Text>
+                <Text style={s.thTipo}>Tipo</Text>
+                <Text style={s.thPrecio}>Precio</Text>
+                <Text style={s.thTotal}>Total</Text>
               </View>
 
-              {/* Product rows */}
-              {productosNumericos.map((tp, i) => {
-                const desc = tp.producto?.descripcion
-                  ? `${tp.cantidad}x ${tp.producto.descripcion}`
-                  : `${tp.cantidad}x Producto #${tp.producto_id}`;
-                return (
-                  <View key={tp.id ?? i} style={s.tableRow}>
-                    <Text style={s.cellDetalle}>{desc}</Text>
-                    <Text style={s.cellTotal}>{fmt(tp.total_linea)}</Text>
-                  </View>
-                );
-              })}
+              {productosNumericos.map((tp, i) => (
+                <View key={tp.id ?? i} style={s.tableRow}>
+                  <Text style={s.cellNombre}>
+                    {tp.producto?.descripcion ?? `Producto #${tp.producto_id}`}
+                  </Text>
+                  <Text style={s.cellCant}>{tp.cantidad}</Text>
+                  <Text style={s.cellTipo}>{formatTipoPrecio(tp.tipo_precio)}</Text>
+                  <Text style={s.cellPrecio}>{fmt(tp.precio_unitario)}</Text>
+                  <Text style={s.cellTotal}>{fmt(tp.total_linea)}</Text>
+                </View>
+              ))}
 
-              {/* Descuento / Adicional rows */}
               {descuento > 0 && (
                 <View style={s.tableRow}>
-                  <Text style={s.cellDetalle}>Descuento</Text>
+                  <Text style={[s.cellDetalleSpan, { flex: 1 }]}>Descuento</Text>
+                  <Text style={{ width: 32 + 44 + 62, paddingHorizontal: 6, paddingVertical: 3, fontSize: 0 }}>{" "}</Text>
                   <Text style={[s.cellTotal, { color: "#c0504a" }]}>-{fmt(descuento)}</Text>
                 </View>
               )}
               {adicional > 0 && (
                 <View style={s.tableRow}>
-                  <Text style={s.cellDetalle}>Adicional</Text>
+                  <Text style={[s.cellDetalleSpan, { flex: 1 }]}>Adicional</Text>
+                  <Text style={{ width: 32 + 44 + 62, paddingHorizontal: 6, paddingVertical: 3, fontSize: 0 }}>{" "}</Text>
                   <Text style={[s.cellTotal, { color: "#4aa870" }]}>+{fmt(adicional)}</Text>
                 </View>
               )}
 
-              {/* Empty filler rows */}
               {Array.from({ length: emptyCount }).map((_, i) => (
                 <View key={`e${i}`} style={s.tableRow}>
-                  <Text style={s.cellDetalle}> </Text>
+                  <Text style={s.cellNombre}> </Text>
+                  <Text style={s.cellCant}> </Text>
+                  <Text style={s.cellTipo}> </Text>
+                  <Text style={s.cellPrecio}> </Text>
                   <Text style={s.cellTotal}> </Text>
                 </View>
               ))}
             </View>
 
-            {/* Totals table */}
+            {/* Totales */}
             <View style={s.totalsTable}>
               <View style={s.totalsHead}>
                 <Text style={s.thACuenta}>A cuenta:</Text>
@@ -498,27 +602,23 @@ export default function ReciboPDF({ trabajo }: Props) {
                 <Text style={s.cellTotalFinal}>{fmt(total)}</Text>
               </View>
             </View>
-
           </View>
 
-          {/* RIGHT SIDEBAR */}
+          {/* RIGHT SIDEBAR (solo estado) */}
           <View style={s.right}>
             <Text style={s.estadoLabel}>Estado:</Text>
             <View style={[s.estadoBox, { backgroundColor: estadoBoxBg }]}>
               <Text style={[s.estadoText, { color: estadoTextCol }]}>{estadoDisplay}</Text>
             </View>
-
-
-
-            {/* Logo image */}
-            <Image src="/logo.jpeg" style={s.logoImg} />
+            {/* El logo se movió a la cabecera, aquí ya no aparece */}
           </View>
         </View>
 
-        {/* ── Footer ── */}
+        {/* ── FOOTER SIMPLE ── */}
         <View style={s.footer}>
-          <Text style={s.footerText}>Gracias por preferirnos. Este recibo es su comprobante de pago.</Text>
-          <Text style={s.footerBrand}>DAMAGE · SUBLIMACIÓN · BOLIVIA</Text>
+          <Text style={s.footerText}>
+            Gracias por preferir DAMAGE. Este recibo es su comprobante de pago.
+          </Text>
         </View>
 
       </Page>

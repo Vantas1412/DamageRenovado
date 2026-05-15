@@ -1,2 +1,132 @@
-/* Fix global width - pegar en src/index.css */
 @import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:ital,wght@0,400;0,500;0,600;1,400&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── Modo oscuro — profundo, con vida y carácter ──────────── */
+:root {
+  --bg-base:       #141210;
+  --bg-carbon:     #1e1b18;
+  --bg-charcoal:   #2d2924;
+
+  --color-sand:    #C9A96E;
+  --color-sand-lt: #dfc99a;
+  --color-sand-dk: #9a7a48;
+  --color-cream:   #f0e6d0;
+
+  --color-muted:   rgba(201, 169, 110, 0.45);
+  --border:        rgba(201, 169, 110, 0.12);
+  --border-md:     rgba(201, 169, 110, 0.25);
+
+  --text-main:     #ede4d4;
+  --text-muted:    rgba(237, 228, 212, 0.65);
+  --text-faint:    rgba(237, 228, 212, 0.38);
+  --navbar-bg:     rgba(20, 18, 16, 0.94);
+
+  --damage-black:     var(--bg-base);
+  --damage-carbon:    var(--bg-carbon);
+  --damage-charcoal:  var(--bg-charcoal);
+  --damage-sand:      var(--color-sand);
+  --damage-sand-lt:   var(--color-sand-lt);
+  --damage-sand-dk:   var(--color-sand-dk);
+  --damage-cream:     var(--color-cream);
+  --damage-muted:     var(--color-muted);
+  --damage-border:    var(--border);
+  --damage-border-md: var(--border-md);
+
+  --input-bg:           rgba(201, 169, 110, 0.07);
+  --input-bg-focus:     rgba(201, 169, 110, 0.12);
+  --badge-overlay-bg:   rgba(20, 18, 16, 0.85);
+  --badge-overlay-text: var(--color-sand);
+
+  --shadow-modal: 0 24px 64px rgba(0,0,0,0.70), 0 8px 24px rgba(0,0,0,0.50);
+  --shadow-card:  0 4px 16px rgba(0,0,0,0.40);
+  --shadow-sm:    0 2px 8px  rgba(0,0,0,0.30);
+}
+
+/* ─── Modo claro — cálido, papel kraft, alta legibilidad ────── */
+html.light {
+  --bg-base:       #F5EDD8;
+  --bg-carbon:     #EDE2C8;
+  --bg-charcoal:   #E0D3B5;
+
+  --color-sand:    #7A5520;
+  --color-sand-lt: #9A6E2E;
+  --color-sand-dk: #5A3E15;
+  --color-cream:   #18140E;
+
+  --color-muted:   rgba(24, 20, 14, 0.60);
+  --border:        rgba(122, 85, 32, 0.18);
+  --border-md:     rgba(122, 85, 32, 0.32);
+
+  --text-main:     #18140E;
+  --text-muted:    rgba(24, 20, 14, 0.65);
+  --text-faint:    rgba(24, 20, 14, 0.42);
+  --navbar-bg:     rgba(245, 237, 216, 0.96);
+
+  --damage-black:     var(--bg-base);
+  --damage-carbon:    var(--bg-carbon);
+  --damage-charcoal:  var(--bg-charcoal);
+  --damage-sand:      var(--color-sand);
+  --damage-sand-lt:   var(--color-sand-lt);
+  --damage-sand-dk:   var(--color-sand-dk);
+  --damage-cream:     var(--color-cream);
+  --damage-muted:     var(--color-muted);
+  --damage-border:    var(--border);
+  --damage-border-md: var(--border-md);
+
+  --input-bg:           rgba(122, 85, 32, 0.08);
+  --input-bg-focus:     rgba(122, 85, 32, 0.13);
+  --badge-overlay-bg:   rgba(245, 237, 216, 0.94);
+  --badge-overlay-text: var(--color-sand);
+
+  --shadow-modal: 0 24px 64px rgba(0,0,0,0.22), 0 8px 24px rgba(0,0,0,0.14);
+  --shadow-card:  0 4px 16px rgba(0,0,0,0.10);
+  --shadow-sm:    0 2px 8px  rgba(0,0,0,0.08);
+}
+
+body {
+  @apply m-0;
+  background: var(--bg-base);
+  color: var(--text-main);
+  font-family: 'Barlow', sans-serif;
+  transition: background 0.35s ease, color 0.35s ease;
+}
+
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-md); border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-sand-dk); }
+
+::selection { background: var(--color-sand); color: var(--bg-base); }
+
+:root select { color-scheme: dark; }
+html.light select { color-scheme: light; }
+
+select {
+  background: var(--bg-carbon) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border-md) !important;
+}
+select:focus { border-color: var(--color-sand) !important; outline: none; }
+select option { background: var(--bg-carbon); color: var(--text-main); }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes dmg-slide-in {
+  from { opacity: 0; transform: translateX(20px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes dmg-fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes dmg-spin { to { transform: rotate(360deg); } }
+@keyframes dmg-shimmer {
+  0%   { background-position: -400px 0; }
+  100% { background-position:  400px 0; }
+}

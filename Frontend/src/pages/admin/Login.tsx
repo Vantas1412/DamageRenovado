@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { useAuth } from "../../App";
+import { useAuth } from "../../context/AuthContext";
+import DamageLogo, { DamageWordmark } from "../../components/DamageLogo";
 
-/* ─── SVG Icons ─────────────────────────────────────────────── */
+/* ─── Iconos SVG ─── */
 const IconArrowLeft = () => (
   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
     <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
@@ -32,296 +33,133 @@ const IconAlertTriangle = () => (
     <line x1="12" y1="17" x2="12.01" y2="17"/>
   </svg>
 );
-const IconShield = () => (
-  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-  </svg>
-);
 
-/* ─── Component ─────────────────────────────────────────────── */
 export default function Login() {
-  const { login } = useAuth();
+  const { user, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: { pathname: string } })?.from?.pathname ?? "/admin";
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError]       = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (user) {
+      navigate(from, { replace: true });
+    }
+  }, [user, navigate, from]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const ok = login(username, password);
-    if (ok) navigate(from, { replace: true });
-    else setError("Usuario o contraseña incorrectos");
+    setError("");
+    if (!username.trim() || !password.trim()) {
+      setError("Completa todos los campos");
+      return;
+    }
+    setLoading(true);
+    try {
+      await login(username.trim(), password);
+      navigate(from, { replace: true });
+    } catch (err) {
+      console.error(err);
+      setError("Usuario o contraseña incorrectos");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <>
-      <style>{`
-        @keyframes spin { to { transform: rotate(360deg); } }
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[var(--damage-black)] p-6">
+      {/* Glow decorativo */}
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+        <div className="h-[600px] w-[600px] bg-[radial-gradient(ellipse_at_center,rgba(201,169,110,0.06)_0%,transparent_70%)]" />
+      </div>
 
-        .login-page {
-          min-height: 100vh;
-          background: var(--damage-black);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 24px;
-          position: relative;
-          overflow: hidden;
-        }
+      <div className="relative z-10 w-full max-w-[420px]">
+        <div className="h-[3px] bg-[var(--damage-sand)]" />
+        <div className="border border-t-0 border-[var(--damage-border)] bg-[var(--damage-carbon)] p-9 px-10 max-[480px]:p-7 max-[480px]:px-6">
+          
+          <button
+            onClick={() => navigate("/")}
+            className="mb-8 inline-flex items-center gap-1.5 bg-transparent border-none cursor-pointer font-['Barlow',sans-serif] text-[11px] font-semibold tracking-[0.08em] uppercase text-[var(--text-faint)] hover:text-[var(--damage-sand-dk)] transition-colors"
+          >
+            <IconArrowLeft /> Volver al inicio
+          </button>
 
-        /* Subtle radial glow behind the card */
-        .login-page::before {
-          content: '';
-          position: absolute;
-          top: 50%; left: 50%;
-          transform: translate(-50%, -50%);
-          width: 600px; height: 600px;
-          background: radial-gradient(ellipse at center, rgba(201,169,110,0.06) 0%, transparent 70%);
-          pointer-events: none;
-        }
-
-        /* ── Card ── */
-        .login-card {
-          width: 100%;
-          max-width: 420px;
-          position: relative;
-          z-index: 1;
-        }
-
-        .login-card-top {
-          height: 3px;
-          background: var(--damage-sand);
-        }
-
-        .login-card-body {
-          background: var(--damage-carbon);
-          border: 1px solid var(--damage-border);
-          border-top: none;
-          padding: 36px 40px 40px;
-        }
-
-        @media (max-width: 480px) {
-          .login-card-body { padding: 28px 24px 32px; }
-        }
-
-        /* ── Back link ── */
-        .back-btn {
-          display: inline-flex; align-items: center; gap: 6px;
-          background: none; border: none; cursor: pointer;
-          font-family: 'Barlow', sans-serif;
-          font-size: 11px; font-weight: 600;
-          letter-spacing: 0.08em; text-transform: uppercase;
-          color: rgba(240,230,208,0.3);
-          padding: 0;
-          margin-bottom: 32px;
-          transition: color 0.15s;
-        }
-        .back-btn:hover { color: var(--damage-sand-dk); }
-
-        /* ── Brand ── */
-        .login-brand {
-          text-align: center;
-          margin-bottom: 32px;
-        }
-        .login-icon {
-          display: inline-flex;
-          align-items: center; justify-content: center;
-          width: 56px; height: 56px;
-          background: rgba(201,169,110,0.08);
-          border: 1px solid var(--damage-border-md);
-          border-radius: 2px;
-          color: var(--damage-sand);
-          margin-bottom: 16px;
-        }
-        .login-wordmark {
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: 28px; letter-spacing: 0.12em;
-          color: var(--damage-cream);
-          line-height: 1;
-          margin-bottom: 6px;
-        }
-        .login-wordmark em {
-          font-style: italic;
-          color: var(--damage-sand);
-        }
-        .login-sub {
-          font-family: 'Barlow', sans-serif;
-          font-size: 9px; font-weight: 600;
-          letter-spacing: 0.22em; text-transform: uppercase;
-          color: var(--damage-sand-dk);
-        }
-
-        /* ── Divider ── */
-        .login-divider {
-          height: 1px;
-          background: var(--damage-border);
-          margin-bottom: 28px;
-        }
-
-        /* ── Fields ── */
-        .field { margin-bottom: 18px; }
-        .field-label {
-          display: flex; align-items: center; gap: 6px;
-          font-family: 'Barlow', sans-serif;
-          font-size: 9px; font-weight: 700;
-          letter-spacing: 0.18em; text-transform: uppercase;
-          color: var(--damage-sand-dk);
-          margin-bottom: 8px;
-        }
-        .field-input-wrap { position: relative; }
-        .field-icon {
-          position: absolute; left: 12px; top: 50%;
-          transform: translateY(-50%);
-          color: rgba(201,169,110,0.35);
-          pointer-events: none;
-          display: flex; align-items: center;
-        }
-        .field-input {
-          width: 100%;
-          background: rgba(201,169,110,0.04);
-          border: 1px solid var(--damage-border-md);
-          border-radius: 2px;
-          padding: 11px 14px 11px 38px;
-          font-family: 'Barlow', sans-serif;
-          font-size: 13px;
-          color: var(--damage-cream);
-          outline: none;
-          transition: border-color 0.2s, background 0.2s;
-          box-sizing: border-box;
-        }
-        .field-input::placeholder { color: rgba(201,169,110,0.2); }
-        .field-input:focus {
-          border-color: var(--damage-sand);
-          background: rgba(201,169,110,0.07);
-        }
-        .field-input--error { border-color: rgba(192,80,74,0.6) !important; }
-
-        /* ── Error banner ── */
-        .error-banner {
-          display: flex; align-items: center; gap: 8px;
-          padding: 11px 14px;
-          background: rgba(192,80,74,0.08);
-          border: 1px solid rgba(192,80,74,0.25);
-          border-radius: 2px;
-          font-family: 'Barlow', sans-serif;
-          font-size: 12px; font-weight: 600;
-          color: #c0504a;
-          margin-bottom: 18px;
-        }
-
-        /* ── Submit ── */
-        .btn-submit {
-          display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-          width: 100%;
-          padding: 13px 18px;
-          background: var(--damage-sand);
-          color: var(--damage-black);
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: 16px; letter-spacing: 0.12em;
-          border: none; border-radius: 2px; cursor: pointer;
-          margin-top: 8px;
-          transition: background 0.2s;
-        }
-        .btn-submit:hover { background: var(--damage-sand-lt, #dfc87a); }
-
-        /* ── Hint ── */
-        .login-hint {
-          margin-top: 24px;
-          padding-top: 20px;
-          border-top: 1px solid var(--damage-border);
-          text-align: center;
-        }
-        .login-hint p {
-          font-family: 'Barlow', sans-serif;
-          font-size: 11px;
-          color: rgba(240,230,208,0.2);
-          letter-spacing: 0.04em;
-        }
-        .login-hint strong { color: rgba(240,230,208,0.45); font-weight: 600; }
-      `}</style>
-
-      <div className="login-page">
-        <div className="login-card">
-          <div className="login-card-top" />
-          <div className="login-card-body">
-
-            {/* Back */}
-            <button className="back-btn" onClick={() => navigate("/")}>
-              <IconArrowLeft /> Volver al inicio
-            </button>
-
-            {/* Brand */}
-            <div className="login-brand">
-              <div className="login-icon">
-                <IconShield />
-              </div>
-              <div className="login-wordmark">D<em>AMAGE</em></div>
-              <div className="login-sub">Acceso administrativo</div>
+          <div className="text-center mb-8">
+            {/* Logo + Wordmark */}
+            <div className="flex flex-col items-center gap-3 mb-4">
+              <DamageLogo size={72} />
+              <DamageWordmark height={32} />
             </div>
-
-            <div className="login-divider" />
-
-            {/* Form */}
-            <form onSubmit={handleSubmit}>
-
-              {error && (
-                <div className="error-banner">
-                  <IconAlertTriangle />
-                  {error}
-                </div>
-              )}
-
-              <div className="field">
-                <label className="field-label">
-                  <IconUser /> Usuario
-                </label>
-                <div className="field-input-wrap">
-                  <span className="field-icon"><IconUser /></span>
-                  <input
-                    type="text"
-                    value={username}
-                    onChange={e => { setUsername(e.target.value); setError(""); }}
-                    autoComplete="off"
-                    placeholder="admin"
-                    className={`field-input${error ? " field-input--error" : ""}`}
-                  />
-                </div>
-              </div>
-
-              <div className="field">
-                <label className="field-label">
-                  <IconLock /> Contraseña
-                </label>
-                <div className="field-input-wrap">
-                  <span className="field-icon"><IconLock /></span>
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={e => { setPassword(e.target.value); setError(""); }}
-                    placeholder="••••••••"
-                    className={`field-input${error ? " field-input--error" : ""}`}
-                  />
-                </div>
-              </div>
-
-              <button type="submit" className="btn-submit">
-                Ingresar <IconArrowRight />
-              </button>
-            </form>
-
-            {/* Hint */}
-            <div className="login-hint">
-              <p>
-                Demo: usuario <strong>admin</strong> · contraseña <strong>admin</strong>
-              </p>
-            </div>
-
+            <p className="font-['Barlow',sans-serif] text-[9px] font-semibold tracking-[0.22em] uppercase text-[var(--damage-sand-dk)]">
+              Acceso administrativo
+            </p>
           </div>
+
+          <div className="h-px bg-[var(--damage-border)] mb-7" />
+
+          <form onSubmit={handleSubmit}>
+            {error && (
+              <div className="flex items-center gap-2 p-[11px_14px] bg-[rgba(192,80,74,0.08)] border border-[rgba(192,80,74,0.25)] rounded-sm font-['Barlow',sans-serif] text-xs font-semibold text-[#c0504a] mb-[18px]">
+                <IconAlertTriangle />
+                {error}
+              </div>
+            )}
+
+            <div className="mb-[18px]">
+              <label className="flex items-center gap-1.5 font-['Barlow',sans-serif] text-[9px] font-bold tracking-[0.18em] uppercase text-[var(--damage-sand-dk)] mb-2">
+                <IconUser /> Usuario
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center pointer-events-none text-[rgba(201,169,110,0.35)]">
+                  <IconUser />
+                </span>
+                <input
+                  type="text"
+                  value={username}
+                  onChange={(e) => { setUsername(e.target.value); setError(""); }}
+                  autoComplete="off"
+                  placeholder="Nombre de usuario"
+                  className={`w-full bg-[rgba(201,169,110,0.04)] border rounded-sm py-[11px] pr-[14px] pl-[38px] font-['Barlow',sans-serif] text-[13px] text-[var(--damage-cream)] outline-none transition-colors placeholder:text-[rgba(201,169,110,0.2)] focus:border-[var(--damage-sand)] focus:bg-[rgba(201,169,110,0.07)] ${
+                    error ? "border-[rgba(192,80,74,0.6)]" : "border-[var(--damage-border-md)]"
+                  }`}
+                />
+              </div>
+            </div>
+
+            <div className="mb-[18px]">
+              <label className="flex items-center gap-1.5 font-['Barlow',sans-serif] text-[9px] font-bold tracking-[0.18em] uppercase text-[var(--damage-sand-dk)] mb-2">
+                <IconLock /> Contraseña
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center pointer-events-none text-[rgba(201,169,110,0.35)]">
+                  <IconLock />
+                </span>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => { setPassword(e.target.value); setError(""); }}
+                  placeholder="••••••••"
+                  className={`w-full bg-[rgba(201,169,110,0.04)] border rounded-sm py-[11px] pr-[14px] pl-[38px] font-['Barlow',sans-serif] text-[13px] text-[var(--damage-cream)] outline-none transition-colors placeholder:text-[rgba(201,169,110,0.2)] focus:border-[var(--damage-sand)] focus:bg-[rgba(201,169,110,0.07)] ${
+                    error ? "border-[rgba(192,80,74,0.6)]" : "border-[var(--damage-border-md)]"
+                  }`}
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex items-center justify-center gap-2 w-full py-[13px] px-[18px] bg-[var(--damage-sand)] text-[var(--damage-black)] font-['Bebas_Neue',sans-serif] text-base tracking-[0.12em] border-0 rounded-sm cursor-pointer mt-2 transition-colors hover:bg-[var(--damage-sand-lt,#dfc87a)] disabled:opacity-60"
+            >
+              {loading ? "Ingresando…" : <>Ingresar <IconArrowRight /></>}
+            </button>
+          </form>
         </div>
       </div>
-    </>
+    </div>
   );
 }

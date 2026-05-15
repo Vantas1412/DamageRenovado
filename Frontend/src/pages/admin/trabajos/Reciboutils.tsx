@@ -2,6 +2,7 @@ import { pdf } from "@react-pdf/renderer";
 import ReciboPDF from "./Recibopdf";
 import { apiService } from "../../../services/apiService";
 import type { TrabajoWithRelaciones } from "../../../types/types";
+import { getWordmarkDataUrl } from "../../../utils/pdfWordmark";
 
 export async function descargarReciboPDF(trabajo: TrabajoWithRelaciones) {
   // Asegura que cada producto tenga su información completa
@@ -18,7 +19,13 @@ export async function descargarReciboPDF(trabajo: TrabajoWithRelaciones) {
     productos: productosCompletos,
   };
 
-  const blob = await pdf(<ReciboPDF trabajo={trabajoCompleto} />).toBlob();
+  // Generar wordmark dorado para el PDF
+  const wordmarkUrl = await getWordmarkDataUrl().catch(() => "");
+
+  const blob = await pdf(
+    <ReciboPDF trabajo={trabajoCompleto} wordmarkUrl={wordmarkUrl} />
+  ).toBlob();
+
   const url  = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

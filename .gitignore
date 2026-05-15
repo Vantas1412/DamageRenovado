@@ -1,0 +1,5 @@
+backDamage/vendor/
+backDamage/storage/
+backDamage/.env
+frontend/node_modules/
+frontend/.env

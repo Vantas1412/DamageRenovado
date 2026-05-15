@@ -1,1058 +1,795 @@
+/* ─── Productos.tsx ─────────────────────────────────────────────
+   Navegación por árbol: Categoría → Subcategorías
+   Sidebar colapsable + tabs anidados en desktop
+   Mobile: acordeón de categorías con chips de subcategoría
+──────────────────────────────────────────────────────────────── */
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { apiService } from "../../services/apiService";
 import type { ProductoWithImagenes } from "../../types/types";
-import ImageModal from "./ImageModal";
+import ImageModal      from "./ImageModal";
+import { Ico }         from "./icons";
+import { CatIcon }     from "./catIcons";
+import { SkeletonCard }    from "./SkeletonCard";
+import { ProductCard }     from "./ProductCard";
+import { Pagination }      from "./Pagination";
 
-/* ─── SVG Icons ─────────────────────────────────────────────── */
-const IconSearch = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-  </svg>
-);
-const IconX = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-    <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-  </svg>
-);
-const IconCamera = () => (
-  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/>
-    <circle cx="12" cy="13" r="4"/>
-  </svg>
-);
-const IconTag = () => (
-  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/>
-    <line x1="7" y1="7" x2="7.01" y2="7"/>
-  </svg>
-);
-const IconMessage = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
-  </svg>
-);
-const IconArrowRight = () => (
-  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-    <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
-  </svg>
-);
-const IconSort = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/>
-    <line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/>
-    <line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
-  </svg>
-);
-const IconRefresh = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <polyline points="23 4 23 10 17 10"/>
-    <path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/>
-  </svg>
-);
-const IconInbox = () => (
-  <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round">
-    <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/>
-    <path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/>
-  </svg>
-);
-const IconGrid = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
-    <rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>
-  </svg>
-);
-const IconList = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/>
-    <line x1="8" y1="18" x2="21" y2="18"/>
-    <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/>
-    <line x1="3" y1="18" x2="3.01" y2="18"/>
-  </svg>
-);
+const PAGE_SIZE = 12;
 
-/* ─── Category icon map ─────────────────────────────────────── */
-const CatIconMap: Record<string, () => JSX.Element> = {
-  Bolsos:    () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg>,
-  Papelería: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>,
-  Regalos:   () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/></svg>,
-  Ropa:      () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20.38 3.46L16 2a4 4 0 01-8 0L3.62 3.46a2 2 0 00-1.34 2.23l.58 3.57a1 1 0 00.99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 002-2V10h2.15a1 1 0 00.99-.84l.58-3.57a2 2 0 00-1.34-2.23z"/></svg>,
-};
-
-function CatIcon({ cat }: { cat: string }) {
-  const Icon = CatIconMap[cat];
-  if (Icon) return <Icon />;
-  return <IconTag />;
+/* ── Tipos internos ── */
+interface CategoryTree {
+  name: string;
+  subcategories: string[];   // subcategorías únicas bajo esta categoría
+  count: number;             // total de productos
 }
 
-/* ─── Skeleton card ─────────────────────────────────────────── */
-function SkeletonCard() {
+/* ── Helpers ──────────────────────────────────────────────────── */
+
+function getCategoryName(p: ProductoWithImagenes): string {
+  if (typeof p.categoria === "object" && p.categoria?.nombre) {
+    return p.categoria.nombre;
+  }
+  return (p as any).categoria ?? "Sin categoría";
+}
+
+function getSubcategoryName(p: ProductoWithImagenes): string {
+  if (typeof p.subcategoria === "object" && p.subcategoria?.nombre) {
+    return p.subcategoria.nombre;
+  }
+  return (p as any).subcategoria ?? "";
+}
+
+function getMinPrice(p: ProductoWithImagenes): number | null {
+  const prices = [p.precio_unidad, p.precio_docena, p.precio_cien].filter(
+    (v): v is number => v !== null && v !== undefined
+  );
+  return prices.length > 0 ? Math.min(...prices) : null;
+}
+
+/* ── SidebarCta ── */
+function SidebarCta({ onNavigate }: { onNavigate: (p: string) => void }) {
   return (
-    <div className="prod-card prod-card--skeleton">
-      <div className="prod-img-wrap skel-block" />
-      <div className="prod-body">
-        <div className="skel-line" style={{ width: "70%", height: "14px" }} />
-        <div className="skel-line" style={{ width: "40%", height: "11px", marginTop: "8px" }} />
-        <div style={{ marginTop: "auto", paddingTop: "16px", display: "flex", justifyContent: "space-between" }}>
-          <div className="skel-line" style={{ width: "30%", height: "12px" }} />
-          <div className="skel-line" style={{ width: "20%", height: "12px" }} />
-        </div>
-      </div>
+    <div className="relative overflow-hidden border border-[var(--damage-border-md)] bg-[var(--damage-carbon)] p-4">
+      <div className="absolute top-0 left-0 right-0 h-[2px] bg-[var(--damage-sand)]" />
+      <p className="font-['Bebas_Neue'] text-[16px] tracking-[0.1em] text-[var(--text-main)] mb-[6px]">
+        ¿Algo especial?
+      </p>
+      <p className="text-[11px] leading-relaxed text-[var(--text-muted)] mb-[14px]">
+        Personalizamos con tu logo, foto o diseño. Consultanos sin compromiso.
+      </p>
+      <button
+        onClick={() => onNavigate("/contacto")}
+        className="flex items-center justify-center gap-[6px] w-full py-[9px] px-[18px] rounded-sm border-none cursor-pointer font-['Bebas_Neue'] text-[13px] tracking-[0.1em] bg-[var(--damage-sand)] text-[var(--damage-black)] hover:bg-[var(--damage-sand-lt)] transition-colors duration-200"
+      >
+        Hablar con nosotros <Ico.Arrow />
+      </button>
     </div>
   );
 }
 
-/* ─── Helpers ────────────────────────────────────────────────── */
-function getFirstImage(product: ProductoWithImagenes): string | null {
-  if (product.imagen_principal && typeof product.imagen_principal === "object") {
-    const ip = product.imagen_principal as { url?: string; imagen_path?: string };
-    if (ip.url) return ip.url;
-    if (ip.imagen_path) {
-      if (ip.imagen_path.startsWith("http")) return ip.imagen_path;
-      return `http://localhost:8000/${ip.imagen_path}`;
-    }
-  }
-  if (!product.imagenes?.length) return null;
-  let path = product.imagenes[0].url || product.imagenes[0].imagen_path;
-  if (path.startsWith("http")) return path;
-  path = path.replace(/^\/+/, "");
-  if (!path.startsWith("productos/")) path = "productos/" + path;
-  return `http://localhost:8000/${path}`;
+/* ── CategoryTree Sidebar (desktop) ─────────────────────────── */
+interface TreeSidebarProps {
+  tree: CategoryTree[];
+  activeCategory: string;
+  activeSubcategory: string;
+  onSelectCategory: (cat: string) => void;
+  onSelectSubcategory: (cat: string, sub: string) => void;
 }
 
-/* ─── Component ─────────────────────────────────────────────── */
+function TreeSidebar({
+  tree,
+  activeCategory,
+  activeSubcategory,
+  onSelectCategory,
+  onSelectSubcategory,
+}: TreeSidebarProps) {
+  // Ahora no hay estado "expanded": las subcategorías siempre se muestran
+  const isCatActive = (cat: string) =>
+    activeCategory === cat && !activeSubcategory;
+
+  return (
+    <aside className="hidden lg:flex flex-col gap-3 sticky top-[88px] self-start">
+      <span className="block font-['Barlow'] text-[9px] font-bold tracking-[0.2em] uppercase text-[var(--damage-sand-dk)]">
+        Categorías
+      </span>
+
+      <ul className="list-none p-0 m-0">
+        {/* Todos */}
+        <li>
+          <button
+            onClick={() => onSelectCategory("Todos")}
+            className={[
+              "w-full flex items-center justify-between px-[11px] py-[8px] bg-transparent border-none cursor-pointer text-left",
+              "font-['Barlow'] text-[11px] font-semibold tracking-[0.06em] uppercase border-l-2 transition-all duration-150",
+              activeCategory === "Todos"
+                ? "text-[var(--damage-sand)] border-[var(--damage-sand)] bg-[var(--input-bg)]"
+                : "text-[var(--text-muted)] border-transparent hover:text-[var(--text-main)] hover:bg-[var(--input-bg)]",
+            ].join(" ")}
+          >
+            <span className="flex items-center gap-[7px]">
+              <CatIcon cat="Todos" />
+              Todos
+            </span>
+            <span className="text-[10px] text-[var(--damage-sand-dk)]">
+              {tree.reduce((acc, c) => acc + c.count, 0)}
+            </span>
+          </button>
+        </li>
+
+        {/* Cada categoría con sus subcategorías siempre visibles */}
+        {tree.map(cat => {
+          const hasSubs = cat.subcategories.length > 0;
+
+          return (
+            <li key={cat.name}>
+              {/* Fila de categoría (sin botón de expandir) */}
+              <button
+                onClick={() => onSelectCategory(cat.name)}
+                className={[
+                  "w-full flex items-center justify-between px-[11px] py-[8px] bg-transparent border-none cursor-pointer text-left",
+                  "font-['Barlow'] text-[11px] font-semibold tracking-[0.06em] uppercase border-l-2 transition-all duration-150",
+                  isCatActive(cat.name) || activeCategory === cat.name
+                    ? "text-[var(--damage-sand)] border-[var(--damage-sand)] bg-[var(--input-bg)]"
+                    : "text-[var(--text-muted)] border-transparent hover:text-[var(--text-main)] hover:bg-[var(--input-bg)]",
+                ].join(" ")}
+              >
+                <span className="flex items-center gap-[7px]">
+                  <CatIcon cat={cat.name} />
+                  {cat.name}
+                </span>
+                <span className="text-[10px] text-[var(--damage-sand-dk)]">
+                  {cat.count}
+                </span>
+              </button>
+
+              {/* Subcategorías siempre visibles */}
+              {hasSubs && (
+                <ul className="list-none p-0 m-0 border-l-2 border-[var(--damage-border)] ml-[11px]">
+                  {cat.subcategories.map(sub => {
+                    const isSubActive = activeCategory === cat.name && activeSubcategory === sub;
+                    return (
+                      <li key={sub}>
+                        <button
+                          onClick={() => onSelectSubcategory(cat.name, sub)}
+                          className={[
+                            "w-full flex items-center justify-between pl-[16px] pr-[11px] py-[6px]",
+                            "bg-transparent border-none cursor-pointer text-left",
+                            "font-['Barlow'] text-[10px] font-medium tracking-[0.04em] uppercase",
+                            "border-l-2 -ml-[2px] transition-all duration-150",
+                            isSubActive
+                              ? "text-[var(--damage-sand)] border-[var(--damage-sand)] bg-[var(--input-bg)]"
+                              : "text-[var(--text-muted)] border-transparent hover:text-[var(--text-main)] hover:bg-[var(--input-bg)]",
+                          ].join(" ")}
+                        >
+                          <span className="flex items-center gap-[6px]">
+                            <span className="w-[3px] h-[3px] rounded-full bg-current opacity-60 flex-shrink-0" />
+                            {sub}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <SidebarCta onNavigate={useNavigate()} />
+    </aside>
+  );
+}
+
+/* ── CategoryAccordion (mobile) ──────────────────────────────── */
+interface AccordionProps {
+  tree: CategoryTree[];
+  activeCategory: string;
+  activeSubcategory: string;
+  onSelectCategory: (cat: string) => void;
+  onSelectSubcategory: (cat: string, sub: string) => void;
+}
+
+function CategoryAccordion({
+  tree,
+  activeCategory,
+  activeSubcategory,
+  onSelectCategory,
+  onSelectSubcategory,
+}: AccordionProps) {
+  const [open, setOpen] = useState<string | null>(activeCategory !== "Todos" ? activeCategory : null);
+
+  return (
+    <div className="lg:hidden border-t border-[var(--damage-border)] overflow-x-auto" style={{ scrollbarWidth: "none" }}>
+      {/* Fila de categorías scrolleable */}
+      <div className="flex px-5 gap-1 py-[6px]">
+        <button
+          onClick={() => { onSelectCategory("Todos"); setOpen(null); }}
+          className={[
+            "flex-shrink-0 inline-flex items-center gap-[5px] px-3 py-[6px] rounded-sm",
+            "font-['Barlow'] text-[10px] font-semibold tracking-[0.08em] uppercase whitespace-nowrap",
+            "border transition-colors duration-150",
+            activeCategory === "Todos"
+              ? "bg-[var(--damage-sand)] text-[var(--damage-black)] border-[var(--damage-sand)]"
+              : "bg-transparent text-[var(--text-muted)] border-[var(--damage-border-md)] hover:border-[var(--damage-sand)] hover:text-[var(--damage-sand)]",
+          ].join(" ")}
+        >
+          <CatIcon cat="Todos" /> Todos
+        </button>
+        {tree.map(cat => (
+          <button
+            key={cat.name}
+            onClick={() => {
+              const isOpening = open !== cat.name;
+              setOpen(isOpening ? cat.name : null);
+              onSelectCategory(cat.name);
+            }}
+            className={[
+              "flex-shrink-0 inline-flex items-center gap-[5px] px-3 py-[6px] rounded-sm",
+              "font-['Barlow'] text-[10px] font-semibold tracking-[0.08em] uppercase whitespace-nowrap",
+              "border transition-colors duration-150",
+              activeCategory === cat.name
+                ? "bg-[var(--damage-sand)] text-[var(--damage-black)] border-[var(--damage-sand)]"
+                : "bg-transparent text-[var(--text-muted)] border-[var(--damage-border-md)] hover:border-[var(--damage-sand)] hover:text-[var(--damage-sand)]",
+            ].join(" ")}
+          >
+            <CatIcon cat={cat.name} /> {cat.name}
+          </button>
+        ))}
+      </div>
+
+      {/* Fila de subcategorías de la categoría abierta */}
+      {open && tree.find(c => c.name === open)?.subcategories.length ? (
+        <div
+          className="flex px-5 gap-1 pb-[8px] overflow-x-auto"
+          style={{ scrollbarWidth: "none", borderTop: "1px solid var(--damage-border)" }}
+        >
+          {tree.find(c => c.name === open)!.subcategories.map(sub => {
+            const isActive = activeCategory === open && activeSubcategory === sub;
+            return (
+              <button
+                key={sub}
+                onClick={() => onSelectSubcategory(open, sub)}
+                className={[
+                  "flex-shrink-0 mt-[6px] inline-flex items-center gap-[4px] px-[10px] py-[4px] rounded-sm",
+                  "font-['Barlow'] text-[9px] font-semibold tracking-[0.08em] uppercase whitespace-nowrap",
+                  "border transition-colors duration-150",
+                  isActive
+                    ? "bg-[var(--input-bg)] text-[var(--damage-sand)] border-[var(--damage-sand)]"
+                    : "bg-transparent text-[var(--text-muted)] border-[var(--damage-border-md)] hover:border-[var(--damage-sand-dk)] hover:text-[var(--text-main)]",
+                ].join(" ")}
+              >
+                <span className="w-[3px] h-[3px] rounded-full bg-current opacity-60" />
+                {sub}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/* ── Desktop category + subcategory tab strip ─────────────────── */
+interface TabStripProps {
+  tree: CategoryTree[];
+  activeCategory: string;
+  activeSubcategory: string;
+  onSelectCategory: (cat: string) => void;
+  onSelectSubcategory: (cat: string, sub: string) => void;
+}
+
+function TabStrip({
+  tree,
+  activeCategory,
+  activeSubcategory,
+  onSelectCategory,
+  onSelectSubcategory,
+}: TabStripProps) {
+  const activeCat = tree.find(c => c.name === activeCategory);
+
+  return (
+    <div className="hidden md:block border-t border-[var(--damage-border)]">
+      {/* Fila 1: categorías */}
+      <div
+        className="px-5 flex overflow-x-auto"
+        style={{ scrollbarWidth: "none" }}
+      >
+        {/* Todos */}
+        <button
+          onClick={() => onSelectCategory("Todos")}
+          className={[
+            "inline-flex items-center gap-[6px] px-4 py-[11px] bg-transparent border-none cursor-pointer",
+            "font-['Barlow'] text-[11px] font-semibold tracking-[0.1em] uppercase whitespace-nowrap",
+            "border-b-2 transition-all duration-200",
+            activeCategory === "Todos"
+              ? "text-[var(--damage-sand)] border-[var(--damage-sand)]"
+              : "text-[var(--text-muted)] border-transparent hover:text-[var(--damage-sand)]",
+          ].join(" ")}
+        >
+          <CatIcon cat="Todos" /> Todos
+          <span className={[
+            "text-[9px] px-[5px] py-[1px] rounded-sm",
+            activeCategory === "Todos"
+              ? "bg-[var(--border)] text-[var(--damage-sand)]"
+              : "bg-[var(--input-bg)] text-[var(--damage-sand-dk)]",
+          ].join(" ")}>
+            {tree.reduce((acc, c) => acc + c.count, 0)}
+          </span>
+        </button>
+
+        {tree.map(cat => (
+          <button
+            key={cat.name}
+            onClick={() => onSelectCategory(cat.name)}
+            className={[
+              "inline-flex items-center gap-[6px] px-4 py-[11px] bg-transparent border-none cursor-pointer",
+              "font-['Barlow'] text-[11px] font-semibold tracking-[0.1em] uppercase whitespace-nowrap",
+              "border-b-2 transition-all duration-200",
+              activeCategory === cat.name
+                ? "text-[var(--damage-sand)] border-[var(--damage-sand)]"
+                : "text-[var(--text-muted)] border-transparent hover:text-[var(--damage-sand)]",
+            ].join(" ")}
+          >
+            <CatIcon cat={cat.name} />
+            {cat.name}
+            <span className={[
+              "text-[9px] px-[5px] py-[1px] rounded-sm",
+              activeCategory === cat.name
+                ? "bg-[var(--border)] text-[var(--damage-sand)]"
+                : "bg-[var(--input-bg)] text-[var(--damage-sand-dk)]",
+            ].join(" ")}>
+              {cat.count}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {/* Fila 2: subcategorías (solo si la categoría activa tiene subs) */}
+      {activeCat && activeCat.subcategories.length > 0 && (
+        <div
+          className="px-5 flex overflow-x-auto gap-[2px] py-[6px]"
+          style={{
+            scrollbarWidth: "none",
+            background: "var(--damage-carbon)",
+            borderTop: "1px solid var(--damage-border)",
+          }}
+        >
+          {/* "Todo" de la categoría */}
+          <button
+            onClick={() => onSelectSubcategory(activeCategory, "")}
+            className={[
+              "inline-flex items-center gap-[4px] px-[10px] py-[4px] rounded-sm",
+              "font-['Barlow'] text-[9px] font-semibold tracking-[0.08em] uppercase whitespace-nowrap",
+              "border transition-colors duration-150",
+              !activeSubcategory
+                ? "bg-[var(--input-bg)] text-[var(--damage-sand)] border-[var(--damage-sand)]"
+                : "bg-transparent text-[var(--text-muted)] border-[var(--damage-border-md)] hover:border-[var(--damage-sand-dk)] hover:text-[var(--text-main)]",
+            ].join(" ")}
+          >
+            Todo en {activeCategory}
+          </button>
+          {activeCat.subcategories.map(sub => {
+            const isActive = activeSubcategory === sub;
+            return (
+              <button
+                key={sub}
+                onClick={() => onSelectSubcategory(activeCategory, sub)}
+                className={[
+                  "inline-flex items-center gap-[4px] px-[10px] py-[4px] rounded-sm",
+                  "font-['Barlow'] text-[9px] font-semibold tracking-[0.08em] uppercase whitespace-nowrap",
+                  "border transition-colors duration-150",
+                  isActive
+                    ? "bg-[var(--input-bg)] text-[var(--damage-sand)] border-[var(--damage-sand)]"
+                    : "bg-transparent text-[var(--text-muted)] border-[var(--damage-border-md)] hover:border-[var(--damage-sand-dk)] hover:text-[var(--text-main)]",
+                ].join(" ")}
+              >
+                <span className="w-[3px] h-[3px] rounded-full bg-current opacity-60" />
+                {sub}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════ */
 export default function Productos() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const catFromUrl   = searchParams.get("cat") ?? "Todos";
+  const catFromUrl  = searchParams.get("cat") ?? "Todos";
+  const subFromUrl  = searchParams.get("sub") ?? "";
   const queryFromUrl = searchParams.get("q") ?? "";
 
-  const [products, setProducts]             = useState<ProductoWithImagenes[]>([]);
-  const [loading, setLoading]               = useState(true);
-  const [error, setError]                   = useState<string | null>(null);
+  const [products,       setProducts]       = useState<ProductoWithImagenes[]>([]);
+  const [loading,        setLoading]        = useState(true);
+  const [error,          setError]          = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState(catFromUrl);
-  const [sort, setSort]                     = useState<"default" | "az">("default");
-  const [viewMode, setViewMode]             = useState<"grid" | "list">("grid");
-  const [modalProduct, setModalProduct]     = useState<ProductoWithImagenes | null>(null);
-  const [searchQuery, setSearchQuery]       = useState(queryFromUrl);
-  const [searching, setSearching]           = useState(false);
-  const [searchResults, setSearchResults]   = useState<ProductoWithImagenes[] | null>(null);
-  const searchTimeout                       = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [currentPage, setCurrentPage]       = useState(1);
-  const PAGE_SIZE = 12;
+  const [activeSubcategory, setActiveSubcategory] = useState(subFromUrl);
+  const [sort,           setSort]           = useState<"default" | "az" | "price">("default");
+  const [viewMode,       setViewMode]       = useState<"grid" | "list">("grid");
+  const [modalProduct,   setModalProduct]   = useState<ProductoWithImagenes | null>(null);
+  const [searchQuery,    setSearchQuery]    = useState(queryFromUrl);
+  const [searching,      setSearching]      = useState(false);
+  const [searchResults,  setSearchResults]  = useState<ProductoWithImagenes[] | null>(null);
+  const [currentPage,    setCurrentPage]    = useState(1);
+  const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  /* ── Carga inicial ── */
   const loadProducts = async () => {
     try {
-      setLoading(true);
-      setError(null);
-      const data = await apiService.getProductos();
-      setProducts(data);
+      setLoading(true); setError(null);
+      setProducts(await apiService.getProductos());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al cargar productos");
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
   };
-
   useEffect(() => { loadProducts(); }, []);
 
+  /* ── Búsqueda con debounce ── */
   useEffect(() => {
     if (searchTimeout.current) clearTimeout(searchTimeout.current);
     const q = searchQuery.trim();
     setSearchParams(prev => {
       const next = new URLSearchParams(prev);
-      if (q) next.set("q", q); else next.delete("q");
+      q ? next.set("q", q) : next.delete("q");
       return next;
     }, { replace: true });
     if (!q) { setSearchResults(null); setSearching(false); return; }
     setSearching(true);
     searchTimeout.current = setTimeout(async () => {
-      try {
-        const results = await apiService.buscarProductos(q);
-        setSearchResults(results);
-      } catch {
-        setSearchResults([]);
-      } finally {
-        setSearching(false);
-      }
+      try   { setSearchResults(await apiService.buscarProductos(q)); }
+      catch { setSearchResults([]); }
+      finally { setSearching(false); }
     }, 400);
     return () => { if (searchTimeout.current) clearTimeout(searchTimeout.current); };
   }, [searchQuery]);
 
+  /* ── Árbol de categorías ── */
+  const categoryTree = useMemo((): CategoryTree[] => {
+    const map = new Map<string, { subs: Set<string>; count: number }>();
+    for (const p of products) {
+      const cat = getCategoryName(p);
+      const sub = getSubcategoryName(p);
+      if (!map.has(cat)) map.set(cat, { subs: new Set(), count: 0 });
+      const entry = map.get(cat)!;
+      entry.count++;
+      if (sub) entry.subs.add(sub);
+    }
+    return [...map.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, { subs, count }]) => ({
+        name,
+        subcategories: [...subs].sort(),
+        count,
+      }));
+  }, [products]);
+
+  /* ── Cambio de categoría ── */
   const handleCategoryChange = (cat: string) => {
     setActiveCategory(cat);
+    setActiveSubcategory("");
     setCurrentPage(1);
     setSearchParams(prev => {
       const next = new URLSearchParams(prev);
-      if (cat && cat !== "Todos") next.set("cat", cat); else next.delete("cat");
+      cat && cat !== "Todos" ? next.set("cat", cat) : next.delete("cat");
+      next.delete("sub");
       return next;
     }, { replace: true });
   };
 
-  const categories = useMemo(() => {
-    const unique = [...new Set(products.map(p => p.categoria))];
-    return ["Todos", ...unique.sort()];
-  }, [products]);
+  /* ── Cambio de subcategoría ── */
+  const handleSubcategoryChange = (cat: string, sub: string) => {
+    setActiveCategory(cat);
+    setActiveSubcategory(sub);
+    setCurrentPage(1);
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      next.set("cat", cat);
+      sub ? next.set("sub", sub) : next.delete("sub");
+      return next;
+    }, { replace: true });
+  };
 
+  /* ── Filtrado ── */
   const filtered = useMemo(() => {
     const source = searchResults !== null ? searchResults : products;
-    const base = activeCategory === "Todos" || searchResults !== null
-      ? source
-      : source.filter(p => p.categoria === activeCategory);
-    return [...base].sort((a, b) =>
-      sort === "az" ? a.descripcion.localeCompare(b.descripcion) : a.id - b.id
-    );
-  }, [products, searchResults, activeCategory, sort]);
+
+    let base = source;
+    if (searchResults === null) {
+      if (activeCategory !== "Todos") {
+        base = base.filter(p => getCategoryName(p) === activeCategory);
+      }
+      if (activeSubcategory) {
+        base = base.filter(p => getSubcategoryName(p) === activeSubcategory);
+      }
+    }
+
+    const sorted = [...base];
+    if (sort === "az") {
+      sorted.sort((a, b) => a.descripcion.localeCompare(b.descripcion));
+    } else if (sort === "price") {
+      sorted.sort((a, b) => {
+        const pa = getMinPrice(a); const pb = getMinPrice(b);
+        if (pa === null && pb === null) return 0;
+        if (pa === null) return 1;
+        if (pb === null) return -1;
+        return pa - pb;
+      });
+    } else {
+      sorted.sort((a, b) => a.id - b.id);
+    }
+    return sorted;
+  }, [products, searchResults, activeCategory, activeSubcategory, sort]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage   = Math.min(currentPage, totalPages);
   const paginated  = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-
-  const getCategoryCount = (cat: string) =>
-    cat === "Todos" ? products.length : products.filter(p => p.categoria === cat).length;
-
   const isSearching = searchQuery.trim().length > 0;
 
+  /* ── Clases compartidas ── */
+  const ctrlBase =
+    "border border-[var(--damage-border-md)] rounded-sm px-[10px] py-[9px] " +
+    "font-['Barlow'] text-[11px] font-semibold tracking-[0.06em] uppercase " +
+    "text-[var(--text-main)] bg-[var(--bg-carbon)] outline-none cursor-pointer " +
+    "transition-colors duration-200 hover:border-[var(--damage-sand)] appearance-none";
+
+  /* ═══════════════════════════════════════════════════════════════ */
   return (
-    <>
-      <style>{`
-        /* ── Base ── */
-        .productos-page {
-          min-height: 100vh;
-          background: var(--damage-black);
-          color: var(--damage-cream);
-        }
+    <div className="min-h-screen bg-[var(--damage-black)] text-[var(--text-main)]">
 
-        /* ── Page header ── */
-        .page-header {
-          border-bottom: 1px solid var(--damage-border);
-          background: var(--damage-carbon);
-          padding: 24px 0 0;
-        }
-        .page-header-inner {
-          max-width: 1200px; margin: 0 auto;
-          padding: 0 1.5rem;
-          display: flex;
-          align-items: baseline;
-          gap: 16px;
-          flex-wrap: wrap;
-          margin-bottom: 16px;
-        }
-        .page-badge {
-          display: inline-block;
-          padding: 3px 10px;
-          font-family: 'Barlow', sans-serif;
-          font-size: 9px; font-weight: 600;
-          letter-spacing: 0.18em; text-transform: uppercase;
-          color: var(--damage-sand);
-          background: rgba(201,169,110,0.10);
-          border: 1px solid rgba(201,169,110,0.22);
-          border-radius: 2px;
-        }
-        .page-h1 {
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: clamp(26px, 3.5vw, 36px);
-          letter-spacing: 0.06em; line-height: 1;
-          color: var(--damage-cream);
-          margin: 0;
-        }
-        .page-h1 em { font-style: italic; color: var(--damage-sand); }
-        .page-sub {
-          font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
-          color: var(--damage-sand-dk);
-          margin-left: auto;
-        }
+      {/* Modal */}
+      {modalProduct && (
+        <ImageModal
+          descripcion={modalProduct.descripcion}
+          categoria={getCategoryName(modalProduct)}
+          imagenes={modalProduct.imagenes ?? []}
+          onClose={() => setModalProduct(null)}
+        />
+      )}
 
-        /* ── Toolbar (search + controls) ── */
-        .toolbar {
-          display: flex; flex-wrap: wrap;
-          align-items: center; gap: 10px;
-          padding: 0 1.5rem;
-          max-width: 1200px; margin: 0 auto;
-          padding-bottom: 20px;
-        }
-        .search-wrap {
-          flex: 1; min-width: 200px;
-          position: relative;
-        }
-        .search-icon {
-          position: absolute; left: 12px; top: 50%;
-          transform: translateY(-50%);
-          color: var(--damage-sand-dk);
-          pointer-events: none;
-        }
-        .search-input {
-          width: 100%;
-          background: rgba(201,169,110,0.05);
-          border: 1px solid var(--damage-border-md);
-          border-radius: 2px;
-          padding: 10px 36px 10px 38px;
-          font-family: 'Barlow', sans-serif;
-          font-size: 14px;
-          color: var(--damage-cream);
-          outline: none;
-          transition: border-color 0.2s;
-        }
-        .search-input::placeholder { color: rgba(201,169,110,0.3); }
-        .search-input:focus { border-color: var(--damage-sand); }
-        .search-clear {
-          position: absolute; right: 10px; top: 50%;
-          transform: translateY(-50%);
-          background: none; border: none; cursor: pointer;
-          color: var(--damage-sand-dk);
-          display: flex; align-items: center;
-          transition: color 0.2s;
-          padding: 2px;
-        }
-        .search-clear:hover { color: var(--damage-sand); }
+      {/* ════ HEADER ════════════════════════════════════════════ */}
+      <div className="bg-[var(--damage-carbon)] border-b border-[var(--damage-border)] pt-5 transition-colors duration-300">
 
-        .ctrl-select {
-          background: rgba(201,169,110,0.05);
-          border: 1px solid var(--damage-border-md);
-          border-radius: 2px;
-          padding: 9px 12px;
-          font-family: 'Barlow', sans-serif;
-          font-size: 12px; font-weight: 600;
-          letter-spacing: 0.06em; text-transform: uppercase;
-          color: var(--damage-sand-dk);
-          outline: none; cursor: pointer;
-          display: flex; align-items: center; gap: 6px;
-          transition: border-color 0.2s, color 0.2s;
-        }
-        .ctrl-select:hover, .ctrl-select:focus { border-color: var(--damage-sand); color: var(--damage-sand); }
-        select.ctrl-select { appearance: none; }
+        {/* Título */}
+        <div className="px-5 pb-[14px] flex flex-wrap items-baseline gap-3">
+          <span className="px-[10px] py-[3px] font-['Barlow'] text-[9px] font-semibold tracking-[0.18em] uppercase text-[var(--damage-sand)] bg-[var(--input-bg)] border border-[var(--damage-border-md)] rounded-sm">
+            Catálogo 2025
+          </span>
+          <h1 className="font-['Bebas_Neue'] text-[clamp(22px,3.5vw,34px)] tracking-[0.06em] leading-none text-[var(--text-main)] m-0">
+            Lo que tenemos{" "}
+            <em className="not-italic text-[var(--damage-sand)]">para vos</em>
+          </h1>
+          <span className="ml-auto text-[10px] tracking-[0.1em] uppercase text-[var(--damage-sand-dk)]">
+            Tocuyo · Sublimación HD
+          </span>
+        </div>
 
-        .view-toggle {
-          display: flex;
-          border: 1px solid var(--damage-border-md);
-          border-radius: 2px;
-          overflow: hidden;
-        }
-        .view-btn {
-          background: none; border: none; cursor: pointer;
-          padding: 9px 11px;
-          color: var(--damage-sand-dk);
-          display: flex; align-items: center;
-          transition: background 0.15s, color 0.15s;
-        }
-        .view-btn:first-child { border-right: 1px solid var(--damage-border-md); }
-        .view-btn:hover { background: rgba(201,169,110,0.07); color: var(--damage-sand); }
-        .view-btn--active { background: rgba(201,169,110,0.12) !important; color: var(--damage-sand) !important; }
-
-        /* ── Category tabs ── */
-        .cat-tabs {
-          border-top: 1px solid var(--damage-border);
-          overflow-x: auto;
-          scrollbar-width: none;
-        }
-        .cat-tabs::-webkit-scrollbar { display: none; }
-        .cat-tabs-inner {
-          max-width: 1200px; margin: 0 auto;
-          padding: 0 1.5rem;
-          display: flex; gap: 0;
-        }
-        .cat-tab {
-          display: inline-flex; align-items: center; gap: 7px;
-          padding: 13px 18px;
-          background: none; border: none; cursor: pointer;
-          font-family: 'Barlow', sans-serif;
-          font-size: 12px; font-weight: 600;
-          letter-spacing: 0.1em; text-transform: uppercase;
-          color: rgba(201,169,110,0.45);
-          border-bottom: 2px solid transparent;
-          white-space: nowrap;
-          transition: color 0.2s, border-color 0.2s;
-        }
-        .cat-tab:hover { color: var(--damage-sand); }
-        .cat-tab--active {
-          color: var(--damage-sand) !important;
-          border-bottom-color: var(--damage-sand) !important;
-        }
-        .cat-count {
-          font-size: 10px;
-          padding: 2px 6px;
-          background: rgba(201,169,110,0.10);
-          border-radius: 2px;
-          color: var(--damage-sand-dk);
-        }
-        .cat-tab--active .cat-count {
-          background: rgba(201,169,110,0.20);
-          color: var(--damage-sand);
-        }
-
-        /* ── Layout ── */
-        .content-wrap {
-          max-width: 1200px; margin: 0 auto;
-          padding: 32px 1.5rem 80px;
-          display: grid;
-          grid-template-columns: 220px 1fr;
-          gap: 32px;
-        }
-        @media (max-width: 1023px) {
-          .content-wrap { grid-template-columns: 1fr; }
-          .sidebar { display: none; }
-        }
-
-        /* ── Sidebar ── */
-        .sidebar { position: sticky; top: 80px; align-self: start; }
-        .sidebar-label {
-          font-size: 9px; font-weight: 600;
-          letter-spacing: 0.2em; text-transform: uppercase;
-          color: var(--damage-sand-dk);
-          margin-bottom: 12px;
-          display: block;
-        }
-        .sidebar-list { list-style: none; padding: 0; margin: 0 0 24px; }
-        .sidebar-item {
-          width: 100%;
-          display: flex; align-items: center; justify-content: space-between;
-          padding: 9px 12px;
-          background: none; border: none; cursor: pointer;
-          font-family: 'Barlow', sans-serif;
-          font-size: 13px; font-weight: 500;
-          color: rgba(240,230,208,0.5);
-          border-left: 2px solid transparent;
-          transition: color 0.15s, border-color 0.15s, background 0.15s;
-          text-align: left;
-        }
-        .sidebar-item:hover { color: var(--damage-cream); background: rgba(201,169,110,0.04); }
-        .sidebar-item--active {
-          color: var(--damage-sand) !important;
-          border-left-color: var(--damage-sand) !important;
-          background: rgba(201,169,110,0.07) !important;
-        }
-        .sidebar-item-left { display: flex; align-items: center; gap: 8px; }
-        .sidebar-count {
-          font-size: 11px;
-          color: var(--damage-sand-dk);
-        }
-        .sidebar-item--active .sidebar-count { color: var(--damage-sand); }
-
-        .sidebar-cta {
-          border: 1px solid var(--damage-border-md);
-          background: var(--damage-carbon);
-          padding: 20px;
-          position: relative;
-          overflow: hidden;
-        }
-        .sidebar-cta::before {
-          content: '';
-          position: absolute; top: 0; left: 0; right: 0; height: 2px;
-          background: var(--damage-sand);
-        }
-        .sidebar-cta-title {
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: 18px; letter-spacing: 0.1em;
-          color: var(--damage-cream);
-          margin-bottom: 8px;
-        }
-        .sidebar-cta-desc {
-          font-size: 12px; line-height: 1.6;
-          color: rgba(240,230,208,0.45);
-          margin-bottom: 16px;
-        }
-
-        /* ── Search status ── */
-        .search-status {
-          font-family: 'Barlow', sans-serif;
-          font-size: 12px; letter-spacing: 0.06em;
-          color: var(--damage-sand-dk);
-          padding: 10px 0 20px;
-        }
-        .search-status strong { color: var(--damage-sand); font-weight: 600; }
-
-        /* ── Results header ── */
-        .results-header {
-          display: flex; align-items: center; justify-content: space-between;
-          padding-bottom: 20px;
-          border-bottom: 1px solid var(--damage-border);
-          margin-bottom: 24px;
-        }
-        .results-count {
-          font-family: 'Barlow', sans-serif;
-          font-size: 12px; font-weight: 600;
-          letter-spacing: 0.1em; text-transform: uppercase;
-          color: var(--damage-sand-dk);
-        }
-        .results-count span { color: var(--damage-sand); }
-
-        /* ── Product grid ── */
-        .prod-grid {
-          display: grid;
-          gap: 1px;
-          background: var(--damage-border);
-          border: 1px solid var(--damage-border);
-        }
-        .prod-grid--grid {
-          grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-        }
-        .prod-grid--list {
-          grid-template-columns: 1fr;
-        }
-
-        /* ── Product card ── */
-        .prod-card {
-          background: var(--damage-carbon);
-          display: flex; flex-direction: column;
-          transition: background 0.2s;
-          cursor: default;
-          position: relative;
-          overflow: hidden;
-        }
-        .prod-grid--list .prod-card {
-          flex-direction: row;
-        }
-        .prod-card:hover { background: var(--damage-charcoal); }
-
-        .prod-img-wrap {
-          position: relative;
-          background: rgba(201,169,110,0.04);
-          overflow: hidden;
-          flex-shrink: 0;
-        }
-        .prod-grid--grid .prod-img-wrap {
-          height: 200px;
-        }
-        .prod-grid--list .prod-img-wrap {
-          width: 120px; height: 120px;
-        }
-
-        .prod-img {
-          width: 100%; height: 100%;
-          object-fit: cover;
-          transition: transform 0.4s ease;
-        }
-        .prod-card:hover .prod-img { transform: scale(1.04); }
-
-        .prod-placeholder {
-          width: 100%; height: 100%;
-          display: flex; align-items: center; justify-content: center;
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: 48px; letter-spacing: 0.06em;
-          color: rgba(201,169,110,0.15);
-        }
-
-        .prod-cat-badge {
-          position: absolute; top: 10px; left: 10px;
-          display: inline-flex; align-items: center; gap: 5px;
-          padding: 4px 8px;
-          background: rgba(17,17,9,0.75);
-          backdrop-filter: blur(4px);
-          border: 1px solid var(--damage-border-md);
-          font-family: 'Barlow', sans-serif;
-          font-size: 10px; font-weight: 600;
-          letter-spacing: 0.08em; text-transform: uppercase;
-          color: var(--damage-sand);
-          border-radius: 2px;
-        }
-        .prod-img-count {
-          position: absolute; top: 10px; right: 10px;
-          display: inline-flex; align-items: center; gap: 4px;
-          padding: 4px 8px;
-          background: rgba(17,17,9,0.75);
-          backdrop-filter: blur(4px);
-          border: 1px solid var(--damage-border-md);
-          font-family: 'Barlow', sans-serif;
-          font-size: 10px; font-weight: 600;
-          color: var(--damage-sand-dk);
-          border-radius: 2px;
-          cursor: pointer;
-          border: none;
-          transition: color 0.15s;
-        }
-        .prod-img-count:hover { color: var(--damage-sand); }
-
-        /* Quick action overlay */
-        .prod-action-overlay {
-          position: absolute; inset-x: 0; bottom: 0;
-          padding: 10px;
-          transform: translateY(100%);
-          transition: transform 0.28s ease;
-        }
-        .prod-card:hover .prod-action-overlay { transform: translateY(0); }
-
-        .prod-body {
-          flex: 1; display: flex; flex-direction: column;
-          padding: 16px 18px;
-        }
-        .prod-name {
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: 17px; letter-spacing: 0.08em;
-          color: var(--damage-cream);
-          white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-          margin-bottom: 4px;
-        }
-        .prod-cat {
-          display: inline-flex; align-items: center; gap: 5px;
-          font-size: 11px; font-weight: 600;
-          letter-spacing: 0.08em; text-transform: uppercase;
-          color: var(--damage-sand-dk);
-          margin-bottom: 12px;
-        }
-        .prod-footer {
-          margin-top: auto;
-          display: flex; align-items: center; justify-content: space-between;
-          padding-top: 12px;
-          border-top: 1px solid var(--damage-border);
-        }
-        .prod-price {
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: 14px; letter-spacing: 0.1em;
-          color: var(--damage-sand);
-        }
-        .prod-cta {
-          display: inline-flex; align-items: center; gap: 5px;
-          background: none; border: none; cursor: pointer;
-          font-family: 'Barlow', sans-serif;
-          font-size: 11px; font-weight: 600;
-          letter-spacing: 0.08em; text-transform: uppercase;
-          color: rgba(240,230,208,0.4);
-          transition: color 0.15s;
-          padding: 0;
-        }
-        .prod-cta:hover { color: var(--damage-sand); }
-
-        /* ── Primary button (inline) ── */
-        .btn-primary {
-          display: inline-flex; align-items: center; gap: 6px;
-          padding: 9px 18px;
-          background: var(--damage-sand);
-          color: var(--damage-black);
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: 14px; letter-spacing: 0.1em;
-          border: none; border-radius: 2px; cursor: pointer;
-          width: 100%;
-          justify-content: center;
-          transition: background 0.2s;
-        }
-        .btn-primary:hover { background: var(--damage-sand-lt); }
-
-        .btn-ghost-sm {
-          display: inline-flex; align-items: center; gap: 6px;
-          padding: 9px 16px;
-          background: transparent;
-          color: var(--damage-sand);
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: 14px; letter-spacing: 0.1em;
-          border: 1px solid rgba(201,169,110,0.35);
-          border-radius: 2px; cursor: pointer;
-          width: 100%;
-          justify-content: center;
-          transition: background 0.2s;
-        }
-        .btn-ghost-sm:hover { background: rgba(201,169,110,0.08); }
-
-        /* ── States ── */
-        .state-center {
-          display: flex; flex-direction: column;
-          align-items: center; justify-content: center;
-          padding: 80px 20px; text-align: center;
-          gap: 16px;
-        }
-        .state-icon { color: var(--damage-sand-dk); opacity: 0.5; }
-        .state-title {
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: 24px; letter-spacing: 0.1em;
-          color: rgba(240,230,208,0.4);
-        }
-        .state-sub {
-          font-size: 13px; color: rgba(240,230,208,0.3);
-        }
-
-        .spinner {
-          width: 32px; height: 32px;
-          border: 2px solid var(--damage-border-md);
-          border-top-color: var(--damage-sand);
-          border-radius: 50%;
-          animation: spin 0.7s linear infinite;
-        }
-        @keyframes spin { to { transform: rotate(360deg); } }
-
-        /* ── Skeleton ── */
-        @keyframes shimmer {
-          0%   { background-position: -400px 0; }
-          100% { background-position: 400px 0; }
-        }
-        .skel-block, .skel-line {
-          background: linear-gradient(90deg, rgba(201,169,110,0.06) 25%, rgba(201,169,110,0.12) 50%, rgba(201,169,110,0.06) 75%);
-          background-size: 800px 100%;
-          animation: shimmer 1.4s ease-in-out infinite;
-          border-radius: 2px;
-        }
-        .skel-block { height: 200px; width: 100%; }
-        .prod-card--skeleton { pointer-events: none; }
-
-        /* ── Pagination ── */
-        .pagination {
-          display: flex; align-items: center; justify-content: center;
-          gap: 4px;
-          padding: 32px 0 0;
-          border-top: 1px solid var(--damage-border);
-          margin-top: 32px;
-        }
-        .page-btn {
-          min-width: 36px; height: 36px;
-          display: inline-flex; align-items: center; justify-content: center;
-          background: none;
-          border: 1px solid var(--damage-border-md);
-          border-radius: 2px; cursor: pointer;
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: 15px; letter-spacing: 0.06em;
-          color: var(--damage-sand-dk);
-          transition: background 0.15s, color 0.15s, border-color 0.15s;
-          padding: 0 8px;
-        }
-        .page-btn:hover:not(:disabled) {
-          background: rgba(201,169,110,0.08);
-          border-color: var(--damage-sand);
-          color: var(--damage-sand);
-        }
-        .page-btn--active {
-          background: var(--damage-sand) !important;
-          border-color: var(--damage-sand) !important;
-          color: var(--damage-black) !important;
-        }
-        .page-btn:disabled {
-          opacity: 0.25; cursor: default;
-        }
-        .page-ellipsis {
-          color: var(--damage-sand-dk);
-          font-size: 13px;
-          padding: 0 4px;
-          opacity: 0.5;
-        }
-        .page-info {
-          font-family: 'Barlow', sans-serif;
-          font-size: 11px; font-weight: 600;
-          letter-spacing: 0.1em; text-transform: uppercase;
-          color: var(--damage-sand-dk);
-          text-align: center;
-          margin-top: 12px;
-        }
-        .page-info span { color: var(--damage-sand); }
-        .btn-retry {
-          display: inline-flex; align-items: center; gap: 6px;
-          padding: 9px 18px;
-          background: rgba(192,80,74,0.08);
-          border: 1px solid rgba(192,80,74,0.3);
-          border-radius: 2px; cursor: pointer;
-          font-family: 'Barlow', sans-serif;
-          font-size: 12px; font-weight: 600;
-          letter-spacing: 0.08em; text-transform: uppercase;
-          color: #c0504a;
-          transition: background 0.2s;
-        }
-        .btn-retry:hover { background: rgba(192,80,74,0.15); }
-
-        .btn-clear {
-          display: inline-flex; align-items: center; gap: 6px;
-          padding: 9px 18px;
-          background: rgba(201,169,110,0.08);
-          border: 1px solid var(--damage-border-md);
-          border-radius: 2px; cursor: pointer;
-          font-family: 'Barlow', sans-serif;
-          font-size: 12px; font-weight: 600;
-          letter-spacing: 0.08em; text-transform: uppercase;
-          color: var(--damage-sand-dk);
-          transition: background 0.2s, color 0.2s;
-        }
-        .btn-clear:hover { background: rgba(201,169,110,0.14); color: var(--damage-sand); }
-      `}</style>
-
-      <div className="productos-page">
-        {modalProduct && (
-          <ImageModal
-            descripcion={modalProduct.descripcion}
-            categoria={modalProduct.categoria}
-            imagenes={modalProduct.imagenes ?? []}
-            onClose={() => setModalProduct(null)}
-          />
-        )}
-
-        {/* ── Page header ─────────────────────────────────── */}
-        <div className="page-header">
-          <div className="page-header-inner">
-            <span className="page-badge">Catálogo 2025</span>
-            <h1 className="page-h1">Lo que tenemos <em>para vos</em></h1>
-            <span className="page-sub">Tocuyo · Sublimación HD</span>
+        {/* Toolbar */}
+        <div className="px-5 pb-[14px] flex flex-wrap items-center gap-2">
+          {/* Búsqueda */}
+          <div className="flex-1 min-w-[180px] relative">
+            <span className="absolute left-[11px] top-1/2 -translate-y-1/2 text-[var(--damage-sand-dk)] pointer-events-none">
+              <Ico.Search />
+            </span>
+            <input
+              type="text"
+              placeholder="Buscar productos..."
+              value={searchQuery}
+              onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+              className="w-full box-border pl-[36px] pr-[34px] py-[9px] rounded-sm border border-[var(--damage-border-md)] bg-[var(--input-bg)] font-['Barlow'] text-[13px] text-[var(--text-main)] placeholder-[var(--color-muted)] outline-none transition-colors duration-200 focus:border-[var(--damage-sand)]"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery("")}
+                className="absolute right-[9px] top-1/2 -translate-y-1/2 bg-transparent border-none cursor-pointer p-[2px] text-[var(--damage-sand-dk)] hover:text-[var(--damage-sand)] transition-colors duration-200 flex items-center"
+              >
+                <Ico.X />
+              </button>
+            )}
           </div>
 
-          {/* Toolbar */}
-          <div className="toolbar">
-            <div className="search-wrap">
-              <span className="search-icon"><IconSearch /></span>
-              <input
-                className="search-input"
-                type="text"
-                placeholder="Buscar productos o categorías..."
-                value={searchQuery}
-                onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-              />
-              {searchQuery && (
-                <button className="search-clear" onClick={() => setSearchQuery("")}>
-                  <IconX />
-                </button>
-              )}
-            </div>
-
-            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <IconSort />
-            </div>
+          {/* Ordenar */}
+          <div className="flex items-center gap-[6px] flex-shrink-0">
+            <span className="text-[var(--damage-sand-dk)]"><Ico.Sort /></span>
             <select
-              className="ctrl-select"
               value={sort}
-              onChange={e => { setSort(e.target.value as typeof sort); setCurrentPage(1); }}
+              onChange={e => { setSort(e.target.value as "default" | "az" | "price"); setCurrentPage(1); }}
+              className={ctrlBase}
+              style={{ background: "var(--bg-carbon)", color: "var(--text-main)" }}
             >
               <option value="default">Destacados</option>
               <option value="az">A – Z</option>
+              <option value="price">Precio ↓</option>
             </select>
-
-            <div className="view-toggle">
-              <button
-                className={`view-btn${viewMode === "grid" ? " view-btn--active" : ""}`}
-                onClick={() => setViewMode("grid")}
-                title="Vista grilla"
-              ><IconGrid /></button>
-              <button
-                className={`view-btn${viewMode === "list" ? " view-btn--active" : ""}`}
-                onClick={() => setViewMode("list")}
-                title="Vista lista"
-              ><IconList /></button>
-            </div>
           </div>
 
-          {/* Category tabs (hidden when searching) */}
-          {!isSearching && (
-            <div className="cat-tabs">
-              <div className="cat-tabs-inner">
-                {categories.map(cat => (
-                  <button
-                    key={cat}
-                    className={`cat-tab${activeCategory === cat ? " cat-tab--active" : ""}`}
-                    onClick={() => handleCategoryChange(cat)}
-                  >
-                    <CatIcon cat={cat} />
-                    {cat}
-                    <span className="cat-count">{getCategoryCount(cat)}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          {/* Vista grid/lista */}
+          <div className="flex border border-[var(--damage-border-md)] rounded-sm overflow-hidden flex-shrink-0">
+            {(["grid", "list"] as const).map((mode, i) => (
+              <button
+                key={mode}
+                title={mode === "grid" ? "Grilla" : "Lista"}
+                onClick={() => setViewMode(mode)}
+                className={[
+                  "bg-transparent border-none cursor-pointer p-[9px_10px] flex items-center transition-all duration-150",
+                  i === 0 ? "border-r border-[var(--damage-border-md)]" : "",
+                  viewMode === mode
+                    ? "bg-[var(--input-bg)] text-[var(--damage-sand)]"
+                    : "text-[var(--damage-sand-dk)] hover:bg-[var(--input-bg)] hover:text-[var(--damage-sand)]",
+                ].join(" ")}
+              >
+                {mode === "grid" ? <Ico.Grid /> : <Ico.List />}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* ── Content ─────────────────────────────────────── */}
-        <div className="content-wrap">
+        {/* Navegación por categorías + subcategorías */}
+        {!isSearching && (
+          <>
+            {/* Desktop: tab strip de 2 niveles */}
+            <TabStrip
+              tree={categoryTree}
+              activeCategory={activeCategory}
+              activeSubcategory={activeSubcategory}
+              onSelectCategory={handleCategoryChange}
+              onSelectSubcategory={handleSubcategoryChange}
+            />
+            {/* Mobile: acordeón */}
+            <CategoryAccordion
+              tree={categoryTree}
+              activeCategory={activeCategory}
+              activeSubcategory={activeSubcategory}
+              onSelectCategory={handleCategoryChange}
+              onSelectSubcategory={handleSubcategoryChange}
+            />
+          </>
+        )}
+      </div>
 
-          {/* Sidebar */}
-          {!isSearching && (
-            <aside className="sidebar">
-              <span className="sidebar-label">Categorías</span>
-              <ul className="sidebar-list">
-                {categories.map(cat => (
-                  <li key={cat}>
-                    <button
-                      className={`sidebar-item${activeCategory === cat ? " sidebar-item--active" : ""}`}
-                      onClick={() => handleCategoryChange(cat)}
-                    >
-                      <span className="sidebar-item-left">
-                        <CatIcon cat={cat} />
-                        {cat}
-                      </span>
-                      <span className="sidebar-count">{getCategoryCount(cat)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+      {/* ════ CONTENT ════════════════════════════════════════════ */}
+      <div className={[
+        "px-5 py-7 pb-20",
+        !isSearching ? "lg:grid lg:grid-cols-[200px_1fr] lg:gap-7" : "",
+      ].join(" ")}>
 
-              <div className="sidebar-cta">
-                <div className="sidebar-cta-title">¿Algo especial?</div>
-                <p className="sidebar-cta-desc">Personalizamos con tu logo, foto o diseño. Consultanos sin compromiso.</p>
-                <button className="btn-primary" onClick={() => navigate("/contacto")}>
-                  Hablar con nosotros <IconArrowRight />
-                </button>
-              </div>
-            </aside>
+        {/* ── Sidebar árbol (desktop, sin búsqueda) ── */}
+        {!isSearching && (
+          <TreeSidebar
+            tree={categoryTree}
+            activeCategory={activeCategory}
+            activeSubcategory={activeSubcategory}
+            onSelectCategory={handleCategoryChange}
+            onSelectSubcategory={handleSubcategoryChange}
+          />
+        )}
+
+        {/* ── Main ── */}
+        <main>
+          {/* Estado de búsqueda */}
+          {isSearching && (
+            <p className="font-['Barlow'] text-[12px] tracking-[0.06em] text-[var(--damage-sand-dk)] pb-[18px]">
+              {searching
+                ? "Buscando..."
+                : <><strong className="text-[var(--damage-sand)] font-semibold">{filtered.length}</strong>
+                    {" "}resultado{filtered.length !== 1 ? "s" : ""} para{" "}
+                    <strong className="text-[var(--damage-sand)] font-semibold">"{searchQuery}"</strong>
+                  </>
+              }
+            </p>
           )}
 
-          {/* Main */}
-          <main>
-            {/* Search status */}
-            {isSearching && (
-              <div className="search-status">
-                {searching
-                  ? "Buscando..."
-                  : <><strong>{filtered.length}</strong> resultado{filtered.length !== 1 ? "s" : ""} para <strong>"{searchQuery}"</strong></>
-                }
-              </div>
-            )}
-
-            {/* Results header (when not loading) */}
-            {!loading && !error && !searching && (
-              <div className="results-header">
-                <span className="results-count">
-                  <span>{filtered.length}</span> producto{filtered.length !== 1 ? "s" : ""}
-                  {activeCategory !== "Todos" && !isSearching && <> · {activeCategory}</>}
-                </span>
-              </div>
-            )}
-
-            {/* Loading skeletons */}
-            {(loading || (isSearching && searching)) && (
-              <div className={`prod-grid prod-grid--${viewMode}`}>
-                {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
-              </div>
-            )}
-
-            {/* Error */}
-            {error && !loading && (
-              <div className="state-center">
-                <div className="state-icon"><IconInbox /></div>
-                <div className="state-title">Error al cargar</div>
-                <p className="state-sub">{error}</p>
-                <button className="btn-retry" onClick={loadProducts}>
-                  <IconRefresh /> Reintentar
-                </button>
-              </div>
-            )}
-
-            {/* Empty */}
-            {!loading && !error && !searching && filtered.length === 0 && (
-              <div className="state-center">
-                <div className="state-icon"><IconInbox /></div>
-                <div className="state-title">
-                  {isSearching ? "Sin resultados" : "Sin productos"}
-                </div>
-                <p className="state-sub">
-                  {isSearching
-                    ? `No encontramos nada para "${searchQuery}"`
-                    : "No hay productos en esta categoría"}
-                </p>
-                {isSearching && (
-                  <button className="btn-clear" onClick={() => setSearchQuery("")}>
-                    <IconX /> Ver todos los productos
-                  </button>
-                )}
-              </div>
-            )}
-
-            {/* Product grid */}
-            {!loading && !error && !searching && filtered.length > 0 && (
-              <>
-                <div className={`prod-grid prod-grid--${viewMode}`}>
-                  {paginated.map(product => {
-                    const firstImage = getFirstImage(product);
-                    const imgCount   = product.imagenes?.length ?? 0;
-                    return (
-                      <div key={product.id} className="prod-card">
-                        {/* Image */}
-                        <div className="prod-img-wrap">
-                          {firstImage ? (
-                            <img
-                              src={firstImage}
-                              alt={product.descripcion}
-                              className="prod-img"
-                              onError={e => { (e.target as HTMLImageElement).style.display = "none"; }}
-                            />
-                          ) : (
-                            <div className="prod-placeholder">
-                              {product.descripcion[0].toUpperCase()}
-                            </div>
-                          )}
-
-                          <div className="prod-cat-badge">
-                            <CatIcon cat={product.categoria} />
-                            {product.categoria}
-                          </div>
-
-                          {imgCount > 0 && (
-                            <button
-                              className="prod-img-count"
-                              onClick={() => setModalProduct(product)}
-                              aria-label={`Ver ${imgCount} imágenes`}
-                            >
-                              <IconCamera /> {imgCount}
-                            </button>
-                          )}
-
-                          {/* Quick action */}
-                          <div className="prod-action-overlay">
-                            <button className="btn-primary" onClick={() => navigate("/contacto")}>
-                              <IconMessage /> Consultar precio
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Body */}
-                        <div className="prod-body">
-                          <div className="prod-name">{product.descripcion}</div>
-                          <div className="prod-cat">
-                            <CatIcon cat={product.categoria} />
-                            {product.categoria}
-                          </div>
-                          <div className="prod-footer">
-                            <span className="prod-price">A consultar</span>
-                            <button className="prod-cta" onClick={() => navigate("/contacto")}>
-                              Cotizar <IconArrowRight />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Pagination */}
-                {totalPages > 1 && (
+          {/* Encabezado de resultados — muestra categoría > subcategoría */}
+          {!loading && !error && !searching && (
+            <div className="flex items-center justify-between pb-[18px] mb-5 border-b border-[var(--damage-border)]">
+              <span className="font-['Barlow'] text-[11px] font-semibold tracking-[0.1em] uppercase text-[var(--damage-sand-dk)]">
+                <span className="text-[var(--damage-sand)]">{filtered.length}</span>
+                {" "}producto{filtered.length !== 1 ? "s" : ""}
+                {activeCategory !== "Todos" && !isSearching && (
                   <>
-                    <div className="pagination">
-                      {/* Prev */}
-                      <button
-                        className="page-btn"
-                        disabled={safePage === 1}
-                        onClick={() => { setCurrentPage(p => p - 1); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-                      >
-                        ‹
-                      </button>
-
-                      {/* Page numbers */}
-                      {Array.from({ length: totalPages }, (_, i) => i + 1).map(n => {
-                        const show = n === 1 || n === totalPages || Math.abs(n - safePage) <= 1;
-                        const isEllipsis = !show && (n === safePage - 2 || n === safePage + 2);
-                        if (isEllipsis) return <span key={n} className="page-ellipsis">···</span>;
-                        if (!show) return null;
-                        return (
-                          <button
-                            key={n}
-                            className={`page-btn${n === safePage ? " page-btn--active" : ""}`}
-                            onClick={() => { setCurrentPage(n); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-                          >
-                            {n}
-                          </button>
-                        );
-                      })}
-
-                      {/* Next */}
-                      <button
-                        className="page-btn"
-                        disabled={safePage === totalPages}
-                        onClick={() => { setCurrentPage(p => p + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-                      >
-                        ›
-                      </button>
-                    </div>
-                    <p className="page-info">
-                      Página <span>{safePage}</span> de <span>{totalPages}</span>
-                      {" · "}<span>{filtered.length}</span> producto{filtered.length !== 1 ? "s" : ""}
-                    </p>
+                    {" "}·{" "}
+                    <span className="text-[var(--text-muted)]">{activeCategory}</span>
+                    {activeSubcategory && (
+                      <>
+                        <span className="mx-[5px] text-[var(--damage-border-md)]">›</span>
+                        <span className="text-[var(--damage-sand)]">{activeSubcategory}</span>
+                      </>
+                    )}
                   </>
                 )}
-              </>
-            )}
-          </main>
-        </div>
+              </span>
+              {sort === "price" && (
+                <span className="font-['Barlow'] text-[10px] tracking-[0.08em] text-[var(--damage-sand-dk)]">
+                  Ordenado por precio más bajo
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Skeletons */}
+          {(loading || (isSearching && searching)) && (
+            <div className={[
+              "grid gap-[2px] bg-[var(--damage-border)] border border-[var(--damage-border)]",
+              viewMode === "grid"
+                ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]"
+                : "grid-cols-1",
+            ].join(" ")}>
+              {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
+            </div>
+          )}
+
+          {/* Error */}
+          {error && !loading && (
+            <div className="flex flex-col items-center justify-center gap-[14px] py-20 text-center">
+              <span className="text-[var(--damage-sand-dk)] opacity-50"><Ico.Inbox /></span>
+              <p className="font-['Bebas_Neue'] text-[22px] tracking-[0.1em] text-[var(--text-faint)]">Error al cargar</p>
+              <p className="text-[13px] text-[var(--text-faint)]">{error}</p>
+              <button
+                onClick={loadProducts}
+                className="inline-flex items-center gap-[6px] px-[18px] py-[9px] rounded-sm border border-[rgba(192,80,74,0.3)] bg-[rgba(192,80,74,0.08)] font-['Barlow'] text-[12px] font-semibold tracking-[0.08em] uppercase text-[#c0504a] cursor-pointer hover:bg-[rgba(192,80,74,0.15)] transition-colors duration-200"
+              >
+                <Ico.Refresh /> Reintentar
+              </button>
+            </div>
+          )}
+
+          {/* Vacío */}
+          {!loading && !error && !searching && filtered.length === 0 && (
+            <div className="flex flex-col items-center justify-center gap-[14px] py-20 text-center">
+              <span className="text-[var(--damage-sand-dk)] opacity-50"><Ico.Inbox /></span>
+              <p className="font-['Bebas_Neue'] text-[22px] tracking-[0.1em] text-[var(--text-faint)]">
+                {isSearching ? "Sin resultados" : "Sin productos"}
+              </p>
+              <p className="text-[13px] text-[var(--text-faint)]">
+                {isSearching
+                  ? `No encontramos nada para "${searchQuery}"`
+                  : "No hay productos en esta categoría"}
+              </p>
+              {isSearching && (
+                <button
+                  onClick={() => setSearchQuery("")}
+                  className="inline-flex items-center gap-[6px] px-[18px] py-[9px] rounded-sm border border-[var(--damage-border-md)] bg-[var(--input-bg)] font-['Barlow'] text-[12px] font-semibold tracking-[0.08em] uppercase text-[var(--damage-sand-dk)] cursor-pointer hover:bg-[var(--border)] hover:text-[var(--damage-sand)] transition-all duration-200"
+                >
+                  <Ico.X /> Ver todos
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Grid de productos */}
+          {!loading && !error && !searching && filtered.length > 0 && (
+            <>
+              <div className={[
+                "grid gap-[2px] bg-[var(--damage-border)] border border-[var(--damage-border)]",
+                viewMode === "grid"
+                  ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))]"
+                  : "grid-cols-1",
+              ].join(" ")}>
+                {paginated.map(product => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    viewMode={viewMode}
+                    onOpenModal={setModalProduct}
+                    onNavigate={navigate}
+                  />
+                ))}
+              </div>
+
+              <Pagination
+                current={safePage}
+                total={totalPages}
+                totalItems={filtered.length}
+                onChange={setCurrentPage}
+              />
+            </>
+          )}
+        </main>
       </div>
-    </>
+    </div>
   );
 }

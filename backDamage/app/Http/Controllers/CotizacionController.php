@@ -21,8 +21,8 @@ class CotizacionController extends Controller
         $validated = $request->validate([
             'cliente'       => 'required|string|max:255',
             'descripcion'   => 'nullable|string|max:255',
-            'fecha_inicio'  => 'nullable|date',    // ← NUEVO
-            'fecha_entrega' => 'nullable|date',    // ← NUEVO
+            'fecha_inicio'  => 'nullable|date',
+            'fecha_entrega' => 'nullable|date',
             'descuento'     => 'nullable|numeric|min:0',
             'adicional'     => 'nullable|numeric|min:0',
             'estado'        => 'nullable|string|max:50',
@@ -30,6 +30,7 @@ class CotizacionController extends Controller
             'productos'                       => 'nullable|array',
             'productos.*.producto_id'         => 'required_with:productos|exists:productos,id',
             'productos.*.cantidad'            => 'required_with:productos|integer|min:1',
+            'productos.*.tipo_precio'         => 'required_with:productos|in:unidad,docena,cien',  // ← NUEVO
             'productos.*.precio_unitario'     => 'nullable|numeric|min:0',
         ]);
 
@@ -38,8 +39,8 @@ class CotizacionController extends Controller
             $cotizacion = Cotizacion::create([
                 'cliente'       => $validated['cliente'],
                 'descripcion'   => $validated['descripcion'] ?? null,
-                'fecha_inicio'  => $validated['fecha_inicio'] ?? null,   // ← NUEVO
-                'fecha_entrega' => $validated['fecha_entrega'] ?? null,  // ← NUEVO
+                'fecha_inicio'  => $validated['fecha_inicio'] ?? null,
+                'fecha_entrega' => $validated['fecha_entrega'] ?? null,
                 'descuento'     => $validated['descuento']   ?? 0,
                 'adicional'     => $validated['adicional']   ?? 0,
                 'estado'        => $validated['estado']      ?? 'pendiente',
@@ -49,20 +50,33 @@ class CotizacionController extends Controller
 
             if (!empty($validated['productos'])) {
                 foreach ($validated['productos'] as $item) {
-                    $precio = $item['precio_unitario']
-                        ?? Producto::find($item['producto_id'])->precio;
+                    $producto = Producto::findOrFail($item['producto_id']);
+
+                    // Validar que el tipo de precio exista para ese producto
+                    if (!$producto->tienePrecioTipo($item['tipo_precio'])) {
+                        DB::rollBack();
+                        return response()->json([
+                            'error' => "El producto \"{$producto->descripcion}\" no tiene precio por {$item['tipo_precio']}"
+                        ], 422);
+                    }
+
+                    // Precio según tipo, o el enviado manualmente
+                    $precio_unitario = $item['precio_unitario']
+                        ?: $producto->getPrecioPorTipo($item['tipo_precio']);
+
+                    $total_linea = round($precio_unitario * $item['cantidad'], 2);
 
                     $cotizacion->productos()->create([
                         'producto_id'     => $item['producto_id'],
                         'cantidad'        => $item['cantidad'],
-                        'precio_unitario' => $precio,
-                        'total_linea'     => round($precio * $item['cantidad'], 2),
+                        'tipo_precio'     => $item['tipo_precio'],   // ← ¡AQUÍ SE ASIGNA!
+                        'precio_unitario' => $precio_unitario,
+                        'total_linea'     => $total_linea,
                     ]);
                 }
             }
 
             $cotizacion->recalcularTotales();
-
             DB::commit();
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -91,8 +105,8 @@ class CotizacionController extends Controller
         $validated = $request->validate([
             'cliente'       => 'sometimes|string|max:255',
             'descripcion'   => 'sometimes|nullable|string|max:255',
-            'fecha_inicio'  => 'sometimes|nullable|date',    // ← NUEVO
-            'fecha_entrega' => 'sometimes|nullable|date',    // ← NUEVO
+            'fecha_inicio'  => 'sometimes|nullable|date',
+            'fecha_entrega' => 'sometimes|nullable|date',
             'descuento'     => 'sometimes|numeric|min:0',
             'adicional'     => 'sometimes|numeric|min:0',
             'estado'        => 'sometimes|string|max:50',
@@ -132,9 +146,9 @@ class CotizacionController extends Controller
         try {
             $trabajo = \App\Models\Trabajo::create([
                 'descripcion'    => $cotizacion->descripcion ?? 'Cotización #' . $cotizacion->id,
-                'nombre_cliente' => $cotizacion->cliente,           // opcional: heredar cliente
-                'fecha_inicio'   => $cotizacion->fecha_inicio,      // ← NUEVO
-                'fecha_entrega'  => $cotizacion->fecha_entrega,     // ← NUEVO
+                'nombre_cliente' => $cotizacion->cliente,
+                'fecha_inicio'   => $cotizacion->fecha_inicio,
+                'fecha_entrega'  => $cotizacion->fecha_entrega,
                 'descuento'      => $cotizacion->descuento,
                 'adicional'      => $cotizacion->adicional,
                 'subtotal'       => 0,
@@ -146,6 +160,7 @@ class CotizacionController extends Controller
                 $trabajo->productos()->create([
                     'producto_id'     => $cp->producto_id,
                     'cantidad'        => $cp->cantidad,
+                    'tipo_precio'     => $cp->tipo_precio,        // ← COPIAR TIPO PRECIO
                     'precio_unitario' => $cp->precio_unitario,
                     'total_linea'     => $cp->total_linea,
                 ]);

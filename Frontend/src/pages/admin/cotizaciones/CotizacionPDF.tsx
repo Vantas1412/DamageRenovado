@@ -13,7 +13,7 @@ import type {
   Imagen,
 } from "../../../types/types";
 
-const BASE_URL = "http://localhost:8000";
+const BASE_URL = import.meta.env.VITE_API_URL as String;
 
 // ── Paleta DAMAGE ────────────────────────────────────────
 const C = {
@@ -72,7 +72,7 @@ function fmtDate(val: string | null | undefined): { day: string; month: string; 
   };
 }
 
-/** Basic number-to-words in Spanish for Bolivianos (simplified) */
+/** Number-to-words in Spanish for Bolivianos */
 function numToWords(n: number): string {
   const ones = ["","uno","dos","tres","cuatro","cinco","seis","siete","ocho","nueve",
     "diez","once","doce","trece","catorce","quince","dieciséis","diecisiete","dieciocho","diecinueve"];
@@ -87,13 +87,22 @@ function numToWords(n: number): string {
   const int = Math.floor(n);
   const dec = Math.round((n - int) * 100);
 
-  if (int >= 1000) {
-    const miles = Math.floor(int / 1000);
-    result += (miles === 1 ? "mil" : numToWords(miles) + " mil");
-    result += " ";
+  if (int >= 1000000) {
+    const millones = Math.floor(int / 1000000);
+    result += (millones === 1 ? "un millón" : numToWords(millones) + " millones") + " ";
   }
+
+  const remMil = int % 1000000;
+  if (remMil >= 1000) {
+    const miles = Math.floor(remMil / 1000);
+    result += (miles === 1 ? "mil" : numToWords(miles) + " mil") + " ";
+  }
+
   const rem = int % 1000;
-  if (rem >= 100) { result += hundreds[Math.floor(rem / 100)] + " "; }
+  if (rem >= 100) {
+    if (rem === 100) result += "cien ";
+    else result += hundreds[Math.floor(rem / 100)] + " ";
+  }
   const rem2 = rem % 100;
   if (rem2 >= 20) {
     result += tens[Math.floor(rem2 / 10)];
@@ -103,8 +112,12 @@ function numToWords(n: number): string {
   }
 
   result = result.trim();
-  const decStr = dec > 0 ? ` con ${dec}/100` : "";
+  const decStr = dec > 0 ? ` con ${String(dec).padStart(2, "0")}/100` : "";
   return (result.charAt(0).toUpperCase() + result.slice(1)) + decStr + " Bolivianos";
+}
+
+function formatTipoPrecio(tipo: string): string {
+  return tipo.charAt(0).toUpperCase() + tipo.slice(1);
 }
 
 // ── Estilos ──────────────────────────────────────────────
@@ -117,7 +130,7 @@ const s = StyleSheet.create({
     backgroundColor: C.cream,
   },
 
-  // ── Cabecera negra ──
+  // ── Cabecera ──
   headerBar: {
     backgroundColor: C.carbon,
     flexDirection: "row",
@@ -136,48 +149,47 @@ const s = StyleSheet.create({
   statusLabel: { fontSize: 6, color: C.sandDk, textTransform: "uppercase", letterSpacing: 1 },
   statusValue: { fontSize: 9, color: C.sand, fontFamily: "Helvetica-Bold", marginTop: 2 },
 
-  // Logo text
   logoWrap: { flexDirection: "row", alignItems: "center", gap: 10 },
-  logoImg: { width: 44, height: 44, objectFit: "contain" },
+  logoImg:  { width: 44, height: 44, objectFit: "contain" },
   logoText: { fontSize: 28, fontFamily: "Helvetica-Bold", color: C.cream, letterSpacing: 2 },
-  logoSub: { fontSize: 7, color: C.sandDk, letterSpacing: 1.5, marginTop: 2 },
+  logoSub:  { fontSize: 7, color: C.sandDk, letterSpacing: 1.5, marginTop: 2 },
 
-  // ── Título PRO-FORMA ──
+  // ── Barra PRO-FORMA ──
   proformaBar: {
     backgroundColor: C.sand,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 24,
-    paddingVertical: 9,
+    paddingVertical: 8,
   },
   proformaTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: "Helvetica-BoldOblique",
     color: C.carbon,
     letterSpacing: 0.5,
     textTransform: "uppercase",
   },
-  dateBoxRow: { flexDirection: "row", gap: 3, alignItems: "center" },
+  dateBoxRow:  { flexDirection: "row", gap: 3, alignItems: "center" },
   dateBox: {
     backgroundColor: C.carbon,
     paddingHorizontal: 8,
-    paddingVertical: 5,
+    paddingVertical: 4,
     minWidth: 26,
     alignItems: "center",
   },
   dateBoxYear: {
     backgroundColor: C.carbon,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 4,
     minWidth: 40,
     alignItems: "center",
   },
-  dateText: { color: C.sand, fontSize: 11, fontFamily: "Helvetica-Bold" },
-  dateSep: { color: C.carbon, fontSize: 11, fontFamily: "Helvetica-Bold" },
+  dateText: { color: C.sand, fontSize: 10, fontFamily: "Helvetica-Bold" },
+  dateSep:  { color: C.carbon, fontSize: 10, fontFamily: "Helvetica-Bold" },
 
   // ── Cuerpo ──
-  body: { paddingHorizontal: 24, paddingTop: 14 },
+  body: { paddingHorizontal: 22, paddingTop: 12, paddingBottom: 28 },
 
   // Cliente row
   clientRow: {
@@ -186,16 +198,15 @@ const s = StyleSheet.create({
     borderColor: C.grayLt,
     backgroundColor: C.white,
     paddingHorizontal: 10,
-    paddingVertical: 8,
-    marginBottom: 10,
+    paddingVertical: 7,
+    marginBottom: 8,
     alignItems: "center",
     gap: 6,
   },
   clientLabel: { fontSize: 8, color: C.gray, fontFamily: "Helvetica-Bold" },
   clientValue: {
     fontSize: 9, color: C.carbon, fontFamily: "Helvetica-Bold",
-    flex: 1, borderBottomWidth: 1, borderBottomColor: C.grayLt,
-    paddingBottom: 2,
+    flex: 1, borderBottomWidth: 1, borderBottomColor: C.grayLt, paddingBottom: 2,
   },
   nitLabel: { fontSize: 8, color: C.gray, fontFamily: "Helvetica-Bold" },
   nitValue: {
@@ -207,20 +218,20 @@ const s = StyleSheet.create({
   descBox: {
     backgroundColor: "#f9f6f0",
     borderWidth: 1, borderColor: C.grayLt,
-    padding: 8, marginBottom: 10,
+    padding: 7, marginBottom: 8,
   },
   descText: { fontSize: 8, color: C.gray, fontStyle: "italic", lineHeight: 1.5 },
 
   // ── Tabla ──
   table: {
     borderWidth: 1.5, borderColor: C.charcoal,
-    marginBottom: 8,
+    marginBottom: 6,
     overflow: "hidden",
   },
   tableHead: {
     flexDirection: "row",
     backgroundColor: C.charcoal,
-    paddingVertical: 6,
+    paddingVertical: 5,
     paddingHorizontal: 6,
   },
   thText: {
@@ -233,31 +244,42 @@ const s = StyleSheet.create({
   tableRow: {
     flexDirection: "row",
     borderTopWidth: 1, borderTopColor: C.grayLt,
-    paddingVertical: 5, paddingHorizontal: 6,
-    minHeight: 28,
+    paddingVertical: 4, paddingHorizontal: 6,
+    minHeight: 26,
     alignItems: "center",
   },
   tableRowEven: { backgroundColor: "#f5f0e8" },
   tableRowOdd:  { backgroundColor: C.white },
 
   // Columnas
-  colImg:      { width: 28 },
-  colDesc:     { flex: 3.2 },
-  colQty:      { flex: 1, textAlign: "center" },
-  colUnit:     { flex: 1.4, textAlign: "right" },
-  colTotal:    { flex: 1.4, textAlign: "right" },
+  colImg:   { width: 26 },
+  colDesc:  { flex: 2.8 },
+  colQty:   { flex: 0.8, textAlign: "center" },
+  colTipo:  { flex: 1.0, textAlign: "center" },
+  colUnit:  { flex: 1.4, textAlign: "right" },
+  colTotal: { flex: 1.4, textAlign: "right" },
 
-  cellText:    { fontSize: 8, color: C.carbon },
-  cellBold:    { fontSize: 8, color: C.carbon, fontFamily: "Helvetica-Bold" },
+  cellText: { fontSize: 8, color: C.carbon },
+  cellBold: { fontSize: 8, color: C.carbon, fontFamily: "Helvetica-Bold" },
 
-  // Filas vacías de relleno
+  tipoBadge: {
+    fontSize: 7,
+    fontFamily: "Helvetica-Bold",
+    color: C.sand,
+    backgroundColor: C.carbon,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+    borderRadius: 2,
+    textAlign: "center",
+  },
+
   emptyRow: {
     flexDirection: "row",
     borderTopWidth: 1, borderTopColor: C.grayLt,
-    paddingVertical: 10, paddingHorizontal: 6,
+    paddingVertical: 8, paddingHorizontal: 6,
   },
 
-  // ── Totales ──
+  // ── Totales detallados ──
   totalsRow: {
     flexDirection: "row",
     justifyContent: "flex-end",
@@ -271,7 +293,7 @@ const s = StyleSheet.create({
   totalLine: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingHorizontal: 10, paddingVertical: 4,
+    paddingHorizontal: 10, paddingVertical: 3,
     borderBottomWidth: 1, borderBottomColor: C.grayLt,
   },
   totalLabel: { fontSize: 8, color: C.gray },
@@ -279,7 +301,7 @@ const s = StyleSheet.create({
   totalFinalLine: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingHorizontal: 10, paddingVertical: 6,
+    paddingHorizontal: 10, paddingVertical: 5,
     backgroundColor: C.carbon,
   },
   totalFinalLabel: { fontSize: 9, color: C.sand, fontFamily: "Helvetica-Bold", textTransform: "uppercase" },
@@ -290,43 +312,38 @@ const s = StyleSheet.create({
     flexDirection: "row",
     backgroundColor: "#e8e0d0",
     borderWidth: 1, borderColor: C.grayLt,
-    paddingHorizontal: 10, paddingVertical: 6,
-    marginBottom: 10, alignItems: "flex-start", gap: 6,
+    paddingHorizontal: 10, paddingVertical: 5,
+    marginBottom: 8, alignItems: "flex-start", gap: 6,
   },
   sonLabel: { fontSize: 8, color: C.charcoal, fontFamily: "Helvetica-Bold", textTransform: "uppercase", minWidth: 26 },
   sonValue: { fontSize: 8, color: C.carbon, flex: 1, fontStyle: "italic" },
 
   // Entrega / Obs
-  infoGrid: { flexDirection: "row", gap: 10, marginBottom: 10 },
+  infoGrid: { flexDirection: "row", gap: 8, marginBottom: 10 },
   infoBlock: {
     flex: 1, borderWidth: 1, borderColor: C.grayLt,
-    backgroundColor: C.white, padding: 8,
+    backgroundColor: C.white, padding: 7,
   },
   infoBlockLabel: {
     fontSize: 7, color: C.sandDk, fontFamily: "Helvetica-Bold",
-    textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 4,
-    borderBottomWidth: 1, borderBottomColor: C.grayLt, paddingBottom: 3,
+    textTransform: "uppercase", letterSpacing: 0.8, marginBottom: 3,
+    borderBottomWidth: 1, borderBottomColor: C.grayLt, paddingBottom: 2,
   },
-  infoBlockValue: { fontSize: 8, color: C.carbon, lineHeight: 1.5 },
+  infoBlockValue: { fontSize: 8, color: C.carbon, lineHeight: 1.4 },
 
-  // ── Muestras ──
-  samplesSection: { marginTop: 4 },
+  // ── Muestras inline — siempre 3 columnas ──
+  samplesInline: { marginTop: 10 },
   samplesTitleBar: {
     backgroundColor: C.charcoal,
-    paddingHorizontal: 10, paddingVertical: 5,
-    marginBottom: 8,
+    paddingHorizontal: 10, paddingVertical: 4,
+    marginBottom: 6,
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
   },
   samplesTitleText: {
-    fontSize: 8, color: C.sand, fontFamily: "Helvetica-Bold",
-    textTransform: "uppercase", letterSpacing: 1,
+    fontSize: 7.5, color: C.sand, fontFamily: "Helvetica-Bold",
+    textTransform: "uppercase", letterSpacing: 0.8,
   },
-  samplesGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 0 },
-  sampleItem: { width: 110 },
-  sampleImg: { width: 110, height: 90, objectFit: "cover", borderWidth: 1, borderColor: C.grayLt },
-  sampleLabel: {
-    fontSize: 7, color: C.gray, marginTop: 3, textAlign: "center",
-    overflow: "hidden",
-  },
+  samplesCountText: { fontSize: 6.5, color: C.sandDk },
 
   // ── Pie de página ──
   footer: {
@@ -336,7 +353,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 24, paddingVertical: 7,
+    paddingHorizontal: 24, paddingVertical: 6,
   },
   footerText: { fontSize: 7, color: C.sandDk },
   footerBrand: { fontSize: 8, color: C.sand, fontFamily: "Helvetica-Bold", letterSpacing: 1 },
@@ -345,10 +362,11 @@ const s = StyleSheet.create({
 // ── Props ────────────────────────────────────────────────
 interface Props {
   cotizacion: CotizacionWithRelaciones;
+  wordmarkUrl?: string;
 }
 
 // ── Componente ───────────────────────────────────────────
-export default function CotizacionPDF({ cotizacion }: Props) {
+export default function CotizacionPDF({ cotizacion, wordmarkUrl }: Props) {
   const productos = cotizacion.productos ?? [];
   const productosNumericos = productos.map(cp => ({
     ...cp,
@@ -362,42 +380,54 @@ export default function CotizacionPDF({ cotizacion }: Props) {
   const adicional = Number(cotizacion.adicional ?? 0);
   const total     = subtotal - descuento + adicional;
 
-  const date = fmtDate(cotizacion.created_at);
-  const entrega = cotizacion.fecha_entrega
-    ? fmtDate(cotizacion.fecha_entrega)
-    : null;
+  const date    = fmtDate(cotizacion.created_at);
+  const entrega = cotizacion.fecha_entrega ? fmtDate(cotizacion.fecha_entrega) : null;
 
-  // Productos con imágenes para la galería de muestras
   const productosConImagen = productosNumericos.filter(cp => {
     const img = cp.producto ? getProductImage(cp.producto) : null;
     return img !== null;
   });
 
-  // Filas vacías para completar mínimo 7 filas en la tabla
-  const EMPTY_ROWS = Math.max(0, 7 - productosNumericos.length);
+  // Mínimo 6 filas en la tabla
+  const EMPTY_ROWS = Math.max(0, 6 - productosNumericos.length);
+
+  // Categoría para el título de muestras
+  const categoriaNombre = (() => {
+    const cat = productosNumericos[0]?.producto?.categoria;
+    if (!cat) return "Productos";
+    if (typeof cat === "object") return (cat as { nombre?: string }).nombre ?? "Productos";
+    return String(cat);
+  })();
+
+  // Armar filas de 3 columnas para las muestras
+  const sampleRows: typeof productosConImagen[] = [];
+  for (let i = 0; i < productosConImagen.length; i += 3) {
+    sampleRows.push(productosConImagen.slice(i, i + 3));
+  }
 
   return (
     <Document>
+      {/* ──────── PÁGINA PRINCIPAL ──────── */}
       <Page size="A4" style={s.page}>
 
-        {/* ── Barra superior negra ─────────────────────── */}
+        {/* ── Header negro ─────────────────────────────── */}
         <View style={s.headerBar}>
-          {/* Estado */}
           <View style={s.statusBox}>
-            <Text style={s.statusLabel}>Estado:</Text>
+            <Text style={s.statusLabel}>Estado</Text>
             <Text style={s.statusValue}>{cotizacion.estado ?? "Pendiente"}</Text>
           </View>
 
-          {/* Logo */}
           <View style={s.logoWrap}>
-            <Image src="/logo.jpeg" style={s.logoImg} />
+            <Image src="/logo.png" style={s.logoImg} />
             <View>
-              <Text style={s.logoText}>DAMAGE</Text>
+              {wordmarkUrl
+                ? <Image src={wordmarkUrl} style={{ width: 90, height: 19, objectFit: "contain" }} />
+                : <Text style={s.logoText}>DAMAGE</Text>
+              }
               <Text style={s.logoSub}>SUBLIMACIÓN · BOLIVIA</Text>
             </View>
           </View>
 
-          {/* N° cotización */}
           <View style={[s.statusBox, { alignItems: "flex-end" }]}>
             <Text style={s.statusLabel}>Cotización N°</Text>
             <Text style={s.statusValue}>{String(cotizacion.id).padStart(4, "0")}</Text>
@@ -407,8 +437,6 @@ export default function CotizacionPDF({ cotizacion }: Props) {
         {/* ── Barra PRO-FORMA ──────────────────────────── */}
         <View style={s.proformaBar}>
           <Text style={s.proformaTitle}>Pro-Forma de Cotización</Text>
-
-          {/* Cajas de fecha */}
           <View style={s.dateBoxRow}>
             <View style={s.dateBox}><Text style={s.dateText}>{date.day}</Text></View>
             <Text style={s.dateSep}>/</Text>
@@ -421,7 +449,7 @@ export default function CotizacionPDF({ cotizacion }: Props) {
         {/* ── Cuerpo ───────────────────────────────────── */}
         <View style={s.body}>
 
-          {/* Fila cliente */}
+          {/* Cliente */}
           <View style={s.clientRow}>
             <Text style={s.clientLabel}>A nombre de:</Text>
             <Text style={s.clientValue}>{cotizacion.cliente ?? "—"}</Text>
@@ -429,7 +457,7 @@ export default function CotizacionPDF({ cotizacion }: Props) {
             <Text style={s.nitValue}>{" "}</Text>
           </View>
 
-          {/* Descripción general */}
+          {/* Descripción */}
           {cotizacion.descripcion && (
             <View style={s.descBox}>
               <Text style={s.descText}>{cotizacion.descripcion}</Text>
@@ -438,16 +466,15 @@ export default function CotizacionPDF({ cotizacion }: Props) {
 
           {/* ── Tabla ─────────────────────────────────── */}
           <View style={s.table}>
-            {/* Encabezado */}
             <View style={s.tableHead}>
               <View style={s.colImg} />
               <Text style={[s.thText, s.colDesc]}>Descripción</Text>
-              <Text style={[s.thText, s.colQty]}>Cantidad</Text>
+              <Text style={[s.thText, s.colQty]}>Cant.</Text>
+              <Text style={[s.thText, s.colTipo]}>Tipo</Text>
               <Text style={[s.thText, s.colUnit]}>Precio Unit.</Text>
               <Text style={[s.thText, s.colTotal]}>Importe</Text>
             </View>
 
-            {/* Filas de productos */}
             {productosNumericos.map((cp, idx) => {
               const producto = cp.producto;
               const img      = producto ? getProductImage(producto) : null;
@@ -456,46 +483,65 @@ export default function CotizacionPDF({ cotizacion }: Props) {
               return (
                 <View key={cp.id} style={[s.tableRow, isEven ? s.tableRowEven : s.tableRowOdd]}>
                   <View style={s.colImg}>
-                    {imgSrc ? (
-                      <Image src={imgSrc} style={{ width: 22, height: 22, objectFit: "cover", borderRadius: 2 }} />
-                    ) : (
-                      <View style={{ width: 22, height: 22, backgroundColor: C.grayLt, borderRadius: 2 }} />
-                    )}
+                    {imgSrc
+                      ? (
+                        <View style={{ width: 20, height: 20, overflow: "hidden", borderRadius: 2 }}>
+                          <Image src={imgSrc} style={{ width: 20, height: 20, objectFit: "cover" }} />
+                        </View>
+                      )
+                      : <View style={{ width: 20, height: 20, backgroundColor: C.grayLt, borderRadius: 2 }} />
+                    }
                   </View>
                   <Text style={[s.cellText, s.colDesc]}>
                     {producto?.descripcion ?? `Producto #${cp.producto_id}`}
                   </Text>
                   <Text style={[s.cellText, s.colQty]}>{cp.cantidad}</Text>
+                  <View style={[s.colTipo, { justifyContent: "center", alignItems: "center" }]}>
+                    <Text style={s.tipoBadge}>{formatTipoPrecio(cp.tipo_precio)}</Text>
+                  </View>
                   <Text style={[s.cellText, s.colUnit]}>{fmt(cp.precio_unitario)}</Text>
                   <Text style={[s.cellBold, s.colTotal]}>{fmt(cp.total_linea)}</Text>
                 </View>
               );
             })}
 
-            {/* Filas vacías */}
             {Array.from({ length: EMPTY_ROWS }).map((_, i) => (
-              <View key={`empty-${i}`} style={[s.emptyRow, i % 2 === productosNumericos.length % 2 ? s.tableRowEven : s.tableRowOdd]}>
+              <View
+                key={`empty-${i}`}
+                style={[
+                  s.emptyRow,
+                  (productosNumericos.length + i) % 2 === 0 ? s.tableRowEven : s.tableRowOdd,
+                ]}
+              >
                 <Text style={{ color: "transparent", fontSize: 8 }}>·</Text>
               </View>
             ))}
 
-            {/* Fila Total final en la tabla */}
-            <View style={[s.tableRow, { backgroundColor: "#e8e0d0", borderTopWidth: 2, borderTopColor: C.charcoal }]}>
+            {/* Fila total */}
+            <View style={[s.tableRow, {
+              backgroundColor: "#e8e0d0",
+              borderTopWidth: 2, borderTopColor: C.charcoal,
+            }]}>
               <View style={s.colImg} />
               <Text style={[s.cellText, s.colDesc]} />
               <Text style={[s.cellText, s.colQty]} />
-              <Text style={[s.cellBold, s.colUnit, { color: C.charcoal, textAlign: "right" }]}>Total</Text>
-              <Text style={[s.cellBold, s.colTotal, { color: C.charcoal }]}>{fmt(total)}</Text>
+              <Text style={[s.cellText, s.colTipo]} />
+              <Text style={[s.cellBold, s.colUnit, { color: C.charcoal, textAlign: "right" }]}>
+                TOTAL
+              </Text>
+              <Text style={[s.cellBold, s.colTotal, { color: C.charcoal }]}>
+                {fmt(total)}
+              </Text>
             </View>
           </View>
 
-          {/* SON (total en palabras) */}
+          {/* SON */}
           <View style={s.sonBar}>
             <Text style={s.sonLabel}>SON:</Text>
             <Text style={s.sonValue}>{numToWords(total)}</Text>
           </View>
 
-          {/* Totales detallados (solo si hay descuento/adicional) */}
+          {/* Totales detallados */}
           {(descuento > 0 || adicional > 0) && (
             <View style={s.totalsRow}>
               <View style={s.totalsBlock}>
@@ -506,13 +552,13 @@ export default function CotizacionPDF({ cotizacion }: Props) {
                 {descuento > 0 && (
                   <View style={s.totalLine}>
                     <Text style={s.totalLabel}>Descuento</Text>
-                    <Text style={s.totalValue}>-{fmt(descuento)}</Text>
+                    <Text style={s.totalValue}>- {fmt(descuento)}</Text>
                   </View>
                 )}
                 {adicional > 0 && (
                   <View style={s.totalLine}>
                     <Text style={s.totalLabel}>Adicional</Text>
-                    <Text style={s.totalValue}>+{fmt(adicional)}</Text>
+                    <Text style={s.totalValue}>+ {fmt(adicional)}</Text>
                   </View>
                 )}
                 <View style={s.totalFinalLine}>
@@ -523,7 +569,7 @@ export default function CotizacionPDF({ cotizacion }: Props) {
             </View>
           )}
 
-          {/* Info: entrega + observación */}
+          {/* Entrega + Observación */}
           <View style={s.infoGrid}>
             <View style={s.infoBlock}>
               <Text style={s.infoBlockLabel}>Tiempo de entrega</Text>
@@ -541,38 +587,116 @@ export default function CotizacionPDF({ cotizacion }: Props) {
             </View>
           </View>
 
-          {/* ── Galería de muestras ─────────────────────── */}
-          {productosConImagen.length > 0 && (
-            <View style={s.samplesSection}>
+          {/* ── Muestras inline (solo si hay ≤ 4 productos con imagen) ── */}
+          {productosConImagen.length > 0 && productosConImagen.length <= 4 && (
+            <View style={s.samplesInline}>
               <View style={s.samplesTitleBar}>
-                <Text style={s.samplesTitleText}>
-                  Muestras · {productosNumericos[0]?.producto?.categoria ?? "Productos"}
+                <Text style={s.samplesTitleText}>Muestras · {categoriaNombre}</Text>
+                <Text style={s.samplesCountText}>
+                  {productosConImagen.length} producto{productosConImagen.length !== 1 ? "s" : ""}
                 </Text>
               </View>
-              <View style={s.samplesGrid}>
-                {productosConImagen.slice(0, 6).map((cp, i) => {
-                  const img = cp.producto ? getProductImage(cp.producto) : null;
-                  if (!img) return null;
-                  return (
-                    <View key={i} style={s.sampleItem}>
-                      <Image src={getSrc(img)} style={s.sampleImg} />
-                      <Text style={s.sampleLabel} numberOfLines={2}>
-                        {cp.producto?.descripcion ?? `Producto ${i + 1}`}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
+              {sampleRows.map((row, rowIdx) => (
+                <View key={rowIdx} style={{ flexDirection: "row", gap: 6, marginBottom: rowIdx < sampleRows.length - 1 ? 6 : 0 }}>
+                  {row.map((cp, colIdx) => {
+                    const img = cp.producto ? getProductImage(cp.producto) : null;
+                    if (!img) return <View key={colIdx} style={{ flex: 1, height: 72 }} />;
+                    return (
+                      <View key={colIdx} style={{ flex: 1, height: 72, backgroundColor: C.grayLt, alignItems: "center", justifyContent: "center" }}>
+                        <Image src={getSrc(img)} style={{ width: 160, height: 72, objectFit: "contain" }} />
+                      </View>
+                    );
+                  })}
+                  {Array.from({ length: 3 - row.length }).map((_, i) => (
+                    <View key={`pad-${i}`} style={{ flex: 1, height: 72 }} />
+                  ))}
+                </View>
+              ))}
             </View>
           )}
+
         </View>
 
         {/* ── Pie de página ────────────────────────────── */}
         <View style={s.footer} fixed>
-          <Text style={s.footerText}>Gracias por preferir DAMAGE. Precios en bolivianos. Válido por 15 días.</Text>
-          <Text style={s.footerBrand}>DAMAGE</Text>
+          <Text style={s.footerText}>
+            Gracias por preferir DAMAGE. Precios en bolivianos. Válido por 15 días.
+          </Text>
+          {wordmarkUrl
+            ? <Image src={wordmarkUrl} style={{ width: 56, height: 12, objectFit: "contain" }} />
+            : <Text style={s.footerBrand}>DAMAGE</Text>
+          }
         </View>
       </Page>
+
+      {/* ──────── SEGUNDA HOJA (más de 4 productos con imagen) ──────── */}
+      {productosConImagen.length > 4 && (
+        <Page size="A4" style={s.page}>
+          {/* Cabecera tipo proforma para la página de muestras */}
+          <View style={[s.proformaBar, { justifyContent: "center" }]}>
+            <Text style={s.proformaTitle}>Muestras de Productos</Text>
+            <Text style={[s.dateText, { fontSize: 10, fontFamily: "Helvetica-Bold", color: C.carbon }]}>
+              {productosConImagen.length} productos
+            </Text>
+          </View>
+
+          <View style={s.body}>
+            <View style={s.samplesTitleBar}>
+              <Text style={s.samplesTitleText}>{categoriaNombre}</Text>
+              <Text style={s.samplesCountText}>
+                {productosConImagen.length} producto{productosConImagen.length !== 1 ? "s" : ""}
+              </Text>
+            </View>
+
+            {sampleRows.map((row, rowIdx) => (
+              <View
+                key={rowIdx}
+                style={{
+                  flexDirection: "row",
+                  gap: 8,
+                  marginBottom: rowIdx < sampleRows.length - 1 ? 8 : 0,
+                }}
+              >
+                {row.map((cp) => {
+                  const img = cp.producto ? getProductImage(cp.producto) : null;
+                  if (!img) return <View key={cp.id} style={{ flex: 1, height: 150 }} />;
+                  return (
+                    <View
+                      key={cp.id}
+                      style={{
+                        flex: 1,
+                        height: 150,
+                        backgroundColor: C.grayLt,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Image
+                        src={getSrc(img)}
+                        style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                      />
+                    </View>
+                  );
+                })}
+                {Array.from({ length: 3 - row.length }).map((_, i) => (
+                  <View key={`pad-${i}`} style={{ flex: 1, height: 150 }} />
+                ))}
+              </View>
+            ))}
+          </View>
+
+          {/* Pie de página para la segunda hoja */}
+          <View style={s.footer} fixed>
+            <Text style={s.footerText}>
+              Muestras incluidas en la cotización N° {String(cotizacion.id).padStart(4, "0")}
+            </Text>
+            {wordmarkUrl
+              ? <Image src={wordmarkUrl} style={{ width: 56, height: 12, objectFit: "contain" }} />
+              : <Text style={s.footerBrand}>DAMAGE</Text>
+            }
+          </View>
+        </Page>
+      )}
     </Document>
   );
 }

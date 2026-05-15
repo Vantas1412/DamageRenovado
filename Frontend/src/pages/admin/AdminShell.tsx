@@ -2,8 +2,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
+import DamageLogo, { DamageWordmark } from "../../components/DamageLogo";
+import { ThemeToggle } from "../../context/ThemeContext";
 
-export type AdminTab = "dashboard" | "productos" | "cotizaciones" | "trabajos";
+export type AdminTab = "dashboard" | "productos" | "categorias" | "cotizaciones" | "trabajos";
 
 interface NavItem {
   id: AdminTab;
@@ -15,11 +17,18 @@ interface NavItem {
 interface Props {
   activeTab: AdminTab;
   onTab: (t: AdminTab) => void;
-  stats: { productos: number; categorias: number; cotizaciones: number; trabajos: number };
+  stats: {
+    productos: number;
+    categorias: number;
+    subcategorias: number;
+    cotizaciones: number;
+    trabajos: number;
+  };
   badge?: number;
+  children: React.ReactNode;
 }
 
-/* ─── SVG Icons ─────────────────────────────────────────────── */
+/* ─── Iconos SVG ───────────────────────────────────────────── */
 const IconGrid = () => (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
@@ -30,6 +39,12 @@ const IconBox = () => (
   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
     <path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 002 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/>
     <polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>
+  </svg>
+);
+const IconTag = () => (
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/>
+    <line x1="7" y1="7" x2="7.01" y2="7"/>
   </svg>
 );
 const IconFileText = () => (
@@ -71,10 +86,8 @@ const IconFilePdf = () => (
   </svg>
 );
 
-/* ─── Component ─────────────────────────────────────────────── */
-export default function AdminShell({
-  activeTab, onTab, stats, badge, children,
-}: Props & { children: React.ReactNode }) {
+/* ─── Componente ───────────────────────────────────────────── */
+export default function AdminShell({ activeTab, onTab, stats, badge, children }: Props) {
   const { logout } = useAuth();
   const navigate   = useNavigate();
   const [open, setOpen] = useState(false);
@@ -82,6 +95,7 @@ export default function AdminShell({
   const navItems: NavItem[] = [
     { id: "dashboard",    icon: IconGrid,      label: "Dashboard" },
     { id: "productos",    icon: IconBox,       label: "Productos" },
+    { id: "categorias",   icon: IconTag,       label: "Categorías" },
     { id: "cotizaciones", icon: IconFileText,  label: "Cotizaciones", badge },
     { id: "trabajos",     icon: IconClipboard, label: "Trabajos · Pedidos" },
   ];
@@ -91,364 +105,148 @@ export default function AdminShell({
   const tabTitles: Record<AdminTab, string> = {
     dashboard:    "Panel general",
     productos:    "Catálogo de productos",
+    categorias:   "Categorías y subcategorías",
     cotizaciones: "Cotizaciones",
     trabajos:     "Trabajos · Pedidos",
   };
 
   return (
-    <>
-      <style>{`
-        /* ── Shell base ── */
-        .shell {
-          display: flex;
-          height: 100vh;
-          background: var(--damage-black);
-          color: var(--damage-cream);
-          overflow: hidden;
-        }
+    <div className="flex h-screen bg-[var(--damage-black)] text-[var(--damage-cream)] overflow-hidden">
+      {/* Overlay móvil */}
+      {open && (
+        <div
+          className="fixed inset-0 z-40 bg-black/60 lg:hidden"
+          onClick={() => setOpen(false)}
+        />
+      )}
 
-        /* ── Mobile overlay ── */
-        .shell-overlay {
-          position: fixed; inset: 0; z-index: 40;
-          background: rgba(0,0,0,0.6);
-          display: none;
-        }
-        @media (max-width: 1023px) {
-          .shell-overlay { display: block; }
-        }
-
-        /* ── Sidebar ── */
-        .sidebar {
-          position: fixed; inset-y: 0; left: 0; z-index: 50;
-          width: 240px;
-          display: flex; flex-direction: column;
-          background: var(--damage-carbon);
-          border-right: 1px solid var(--damage-border);
-          transition: transform 0.28s ease;
-        }
-        @media (max-width: 1023px) {
-          .sidebar { transform: translateX(-100%); }
-          .sidebar--open { transform: translateX(0); }
-        }
-        @media (min-width: 1024px) {
-          .sidebar { position: static; z-index: auto; }
-        }
-
-        /* Logo area */
-        .sidebar-logo {
-          display: flex; align-items: center; gap: 12px;
-          padding: 18px 20px 16px;
-          border-bottom: 1px solid var(--damage-border);
-          flex-shrink: 0;
-        }
-        .logo-img {
-          width: 38px; height: 38px;
-          object-fit: cover;
-          border-radius: 2px;
-          border: 1px solid var(--damage-border-md);
-          flex-shrink: 0;
-        }
-        .logo-text {
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: 20px; letter-spacing: 0.12em;
-          color: var(--damage-cream);
-          line-height: 1;
-        }
-        .logo-text em { font-style: italic; color: var(--damage-sand); }
-        .logo-sub {
-          font-family: 'Barlow', sans-serif;
-          font-size: 9px; font-weight: 600;
-          letter-spacing: 0.16em; text-transform: uppercase;
-          color: var(--damage-sand-dk);
-          margin-top: 2px;
-        }
-
-        /* Nav */
-        .sidebar-nav {
-          flex: 1;
-          padding: 16px 12px;
-          overflow-y: auto;
-          display: flex; flex-direction: column; gap: 2px;
-        }
-        .nav-section-label {
-          font-family: 'Barlow', sans-serif;
-          font-size: 9px; font-weight: 700;
-          letter-spacing: 0.22em; text-transform: uppercase;
-          color: var(--damage-sand-dk);
-          opacity: 0.5;
-          padding: 0 8px;
-          margin: 4px 0 8px;
-          display: block;
-        }
-        .nav-section-label + .nav-section-label,
-        .nav-item + .nav-section-label { margin-top: 16px; }
-
-        .nav-item {
-          display: flex; align-items: center; gap: 10px;
-          width: 100%; padding: 9px 12px;
-          background: none; border: none; cursor: pointer;
-          font-family: 'Barlow', sans-serif;
-          font-size: 12px; font-weight: 600;
-          letter-spacing: 0.05em;
-          color: rgba(240,230,208,0.4);
-          border-left: 2px solid transparent;
-          text-align: left;
-          transition: color 0.15s, border-color 0.15s, background 0.15s;
-        }
-        .nav-item:hover {
-          color: var(--damage-cream);
-          background: rgba(201,169,110,0.05);
-        }
-        .nav-item--active {
-          color: var(--damage-sand) !important;
-          border-left-color: var(--damage-sand) !important;
-          background: rgba(201,169,110,0.08) !important;
-        }
-        .nav-item-icon {
-          color: rgba(201,169,110,0.3);
-          flex-shrink: 0;
-          display: flex; align-items: center;
-        }
-        .nav-item--active .nav-item-icon { color: var(--damage-sand); }
-        .nav-item:hover .nav-item-icon { color: var(--damage-sand-dk); }
-        .nav-item-label { flex: 1; }
-        .nav-badge {
-          min-width: 18px; height: 18px;
-          padding: 0 5px;
-          display: inline-flex; align-items: center; justify-content: center;
-          background: var(--damage-sand);
-          color: var(--damage-black);
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: 11px; letter-spacing: 0.06em;
-          border-radius: 2px;
-        }
-
-        /* Stats strip */
-        .sidebar-stats {
-          display: flex;
-          border-top: 1px solid var(--damage-border);
-          background: rgba(0,0,0,0.2);
-          flex-shrink: 0;
-        }
-        .stat-item {
-          flex: 1;
-          display: flex; flex-direction: column; align-items: center;
-          padding: 10px 8px;
-          border-right: 1px solid var(--damage-border);
-        }
-        .stat-item:last-child { border-right: none; }
-        .stat-n {
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: 20px; letter-spacing: 0.06em;
-          color: var(--damage-sand);
-          line-height: 1;
-        }
-        .stat-l {
-          font-family: 'Barlow', sans-serif;
-          font-size: 8px; font-weight: 700;
-          letter-spacing: 0.16em; text-transform: uppercase;
-          color: var(--damage-sand-dk);
-          opacity: 0.5;
-          margin-top: 2px;
-        }
-
-        /* Footer */
-        .sidebar-footer {
-          padding: 10px 12px;
-          border-top: 1px solid var(--damage-border);
-          flex-shrink: 0;
-        }
-        .logout-btn {
-          display: flex; align-items: center; gap: 8px;
-          width: 100%; padding: 8px 12px;
-          background: none; border: none; cursor: pointer;
-          font-family: 'Barlow', sans-serif;
-          font-size: 11px; font-weight: 600;
-          letter-spacing: 0.08em; text-transform: uppercase;
-          color: rgba(240,230,208,0.25);
-          transition: color 0.15s, background 0.15s;
-          border-radius: 2px;
-        }
-        .logout-btn:hover {
-          color: #c0504a;
-          background: rgba(192,80,74,0.08);
-        }
-
-        /* ── Main ── */
-        .shell-main {
-          flex: 1;
-          display: flex; flex-direction: column;
-          min-width: 0;
-          overflow: hidden;
-        }
-
-        /* Topbar */
-        .topbar {
-          display: flex; align-items: center; gap: 12px;
-          height: 52px;
-          padding: 0 20px;
-          background: var(--damage-carbon);
-          border-bottom: 1px solid var(--damage-border);
-          flex-shrink: 0;
-        }
-        .topbar-hamburger {
-          background: none; border: none; cursor: pointer;
-          color: var(--damage-sand-dk);
-          display: flex; align-items: center;
-          padding: 4px;
-          transition: color 0.15s;
-        }
-        .topbar-hamburger:hover { color: var(--damage-sand); }
-        @media (min-width: 1024px) {
-          .topbar-hamburger { display: none; }
-        }
-        .topbar-title {
-          flex: 1;
-          font-family: 'Bebas Neue', sans-serif;
-          font-size: 17px; letter-spacing: 0.1em;
-          color: var(--damage-cream);
-        }
-        .topbar-actions { display: flex; align-items: center; gap: 8px; }
-        .topbar-btn {
-          display: inline-flex; align-items: center; gap: 6px;
-          padding: 7px 12px;
-          background: rgba(201,169,110,0.06);
-          border: 1px solid var(--damage-border-md);
-          border-radius: 2px; cursor: pointer;
-          font-family: 'Barlow', sans-serif;
-          font-size: 11px; font-weight: 600;
-          letter-spacing: 0.06em; text-transform: uppercase;
-          color: var(--damage-sand-dk);
-          transition: color 0.15s, border-color 0.15s, background 0.15s;
-        }
-        .topbar-btn:hover {
-          color: var(--damage-sand);
-          border-color: var(--damage-sand);
-          background: rgba(201,169,110,0.10);
-        }
-
-        /* Page content */
-        .shell-content {
-          flex: 1;
-          overflow-y: auto;
-          padding: 24px;
-          background: var(--damage-black);
-        }
-        @media (min-width: 1024px) {
-          .shell-content { padding: 28px 32px; }
-        }
-      `}</style>
-
-      <div className="shell">
-
-        {/* Mobile overlay */}
-        {open && (
-          <div className="shell-overlay" onClick={() => setOpen(false)} />
-        )}
-
-        {/* ── Sidebar ─────────────────────────────────────── */}
-        <aside className={`sidebar${open ? " sidebar--open" : ""}`}>
-
-          {/* Logo */}
-          <div className="sidebar-logo">
-            <img src="/logo.jpeg" alt="Damage logo" className="logo-img" />
-            <div>
-              <div className="logo-text">D<em>AMAGE</em></div>
-              <div className="logo-sub">Sublimación · Bolivia</div>
+      {/* ─── Sidebar ─────────────────────────────────────── */}
+      <aside
+        className={`
+          fixed inset-y-0 left-0 z-50 w-[240px] flex flex-col
+          bg-[var(--damage-carbon)] border-r border-[var(--damage-border)]
+          transition-transform duration-300 ease-in-out
+          -translate-x-full
+          ${open ? "translate-x-0" : ""}
+          lg:relative lg:z-auto lg:translate-x-0
+        `}
+      >
+        {/* Logo */}
+        <div className="flex items-center gap-3 px-5 py-[18px] border-b border-[var(--damage-border)] shrink-0">
+          <DamageLogo size={38} />
+          <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+            <DamageWordmark height={18} />
+            <div className="font-['Barlow'] text-[9px] font-semibold tracking-[0.16em] uppercase text-[var(--damage-sand-dk)]">
+              Sublimación · Bolivia
             </div>
           </div>
+          <ThemeToggle />
+        </div>
 
-          {/* Nav */}
-          <nav className="sidebar-nav">
-            <span className="nav-section-label">Principal</span>
+        {/* Navegación */}
+        <nav className="flex-1 overflow-y-auto p-3 flex flex-col gap-0.5">
+          <span className="font-['Barlow'] text-[9px] font-bold tracking-[0.22em] uppercase text-[var(--damage-sand-dk)] opacity-50 px-2 mb-2 mt-1">
+            Principal
+          </span>
 
-            {navItems.map(item => {
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => go(item.id)}
-                  className={`nav-item${isActive ? " nav-item--active" : ""}`}
-                >
-                  <span className="nav-item-icon"><item.icon /></span>
-                  <span className="nav-item-label">{item.label}</span>
-                  {item.badge != null && item.badge > 0 && (
-                    <span className="nav-badge">{item.badge}</span>
-                  )}
-                </button>
-              );
-            })}
+          {navItems.map(item => {
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => go(item.id)}
+                className={`
+                  flex items-center gap-2.5 w-full px-3 py-2.5 rounded-none
+                  font-['Barlow'] text-xs font-semibold tracking-[0.05em]
+                  border-l-2 transition-colors
+                  ${isActive
+                    ? "text-[var(--damage-sand)] border-l-[var(--damage-sand)] bg-[rgba(201,169,110,0.08)]"
+                    : "text-[var(--text-faint)] border-l-transparent hover:text-[var(--damage-cream)] hover:bg-[var(--damage-border)]"
+                  }
+                `}
+              >
+                <span className={`shrink-0 flex items-center ${isActive ? "text-[var(--damage-sand)]" : "text-[rgba(201,169,110,0.3)]"}`}>
+                  <item.icon />
+                </span>
+                <span className="flex-1 text-left">{item.label}</span>
+                {item.badge != null && item.badge > 0 && (
+                  <span className="min-w-[18px] h-[18px] inline-flex items-center justify-center bg-[var(--damage-sand)] text-[var(--damage-black)] font-['Bebas_Neue'] text-[11px] tracking-[0.06em] rounded-sm px-1">
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
 
-            <span className="nav-section-label">Herramientas</span>
+          <span className="font-['Barlow'] text-[9px] font-bold tracking-[0.22em] uppercase text-[var(--damage-sand-dk)] opacity-50 px-2 mt-4 mb-2">
+            Herramientas
+          </span>
 
-            <button
-              onClick={() => { navigate("/"); setOpen(false); }}
-              className="nav-item"
-            >
-              <span className="nav-item-icon"><IconExternalLink /></span>
-              <span className="nav-item-label">Ver sitio</span>
-            </button>
-          </nav>
+          <button
+            onClick={() => { navigate("/"); setOpen(false); }}
+            className="flex items-center gap-2.5 w-full px-3 py-2.5 font-['Barlow'] text-xs font-semibold tracking-[0.05em] text-[var(--text-faint)] border-l-2 border-transparent hover:text-[var(--damage-cream)] hover:bg-[var(--damage-border)] transition-colors"
+          >
+            <span className="shrink-0 flex items-center text-[rgba(201,169,110,0.3)]">
+              <IconExternalLink />
+            </span>
+            <span className="flex-1 text-left">Ver sitio</span>
+          </button>
+        </nav>
 
-          {/* Stats */}
-          <div className="sidebar-stats">
-            {[
-              { n: stats.productos,    l: "Prods."  },
-              { n: stats.cotizaciones, l: "Cots."   },
-              { n: stats.trabajos,     l: "Trab."   },
-            ].map(({ n, l }) => (
-              <div key={l} className="stat-item">
-                <span className="stat-n">{n}</span>
-                <span className="stat-l">{l}</span>
-              </div>
-            ))}
-          </div>
-
-          {/* Footer */}
-          <div className="sidebar-footer">
-            <button
-              className="logout-btn"
-              onClick={() => { logout(); navigate("/"); }}
-            >
-              <IconLogOut />
-              Cerrar sesión
-            </button>
-          </div>
-        </aside>
-
-        {/* ── Main ────────────────────────────────────────── */}
-        <main className="shell-main">
-
-          {/* Topbar */}
-          <div className="topbar">
-            <button
-              className="topbar-hamburger"
-              onClick={() => setOpen(v => !v)}
-              aria-label="Menú"
-            >
-              <IconMenu />
-            </button>
-
-            <span className="topbar-title">{tabTitles[activeTab]}</span>
-
-            <div className="topbar-actions">
-              {activeTab === "productos" && (
-                <button
-                  className="topbar-btn"
-                  onClick={() => navigate("/admin/cotizacion")}
-                >
-                  <IconFilePdf /> PDF
-                </button>
-              )}
+        {/* Stats */}
+        <div className="flex border-t border-[var(--damage-border)] bg-[rgba(0,0,0,0.2)] shrink-0">
+          {[
+            { n: stats.productos,    l: "Prods."  },
+            { n: stats.categorias,   l: "Cats."   },
+            { n: stats.cotizaciones, l: "Cots."   },
+            { n: stats.trabajos,     l: "Trab."   },
+          ].map(({ n, l }) => (
+            <div key={l} className="flex-1 flex flex-col items-center py-2.5 px-1 border-r border-[var(--damage-border)] last:border-r-0">
+              <span className="font-['Bebas_Neue'] text-xl tracking-[0.06em] text-[var(--damage-sand)] leading-none">
+                {n}
+              </span>
+              <span className="font-['Barlow'] text-[8px] font-bold tracking-[0.16em] uppercase text-[var(--damage-sand-dk)] opacity-50 mt-0.5">
+                {l}
+              </span>
             </div>
-          </div>
+          ))}
+        </div>
 
-          {/* Content */}
-          <div className="shell-content">
-            {children}
-          </div>
-        </main>
-      </div>
-    </>
+        {/* Footer */}
+        <div className="p-2.5 border-t border-[var(--damage-border)] shrink-0">
+          <button
+            onClick={() => { logout(); navigate("/"); }}
+            className="flex items-center gap-2 w-full px-3 py-2 font-['Barlow'] text-xs font-semibold uppercase tracking-[0.08em] text-[var(--text-faint)] hover:text-[#c0504a] hover:bg-[rgba(192,80,74,0.08)] rounded-sm transition-colors"
+          >
+            <IconLogOut />
+            Cerrar sesión
+          </button>
+        </div>
+      </aside>
+
+      {/* ─── Main ────────────────────────────────────────── */}
+      <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Topbar */}
+        <div className="flex items-center gap-3 h-[52px] px-5 bg-[var(--damage-carbon)] border-b border-[var(--damage-border)] shrink-0">
+          <button
+            className="lg:hidden flex items-center p-1 text-[var(--damage-sand-dk)] hover:text-[var(--damage-sand)] transition-colors"
+            onClick={() => setOpen(v => !v)}
+            aria-label="Menú"
+          >
+            <IconMenu />
+          </button>
+
+          <span className="flex-1 font-['Bebas_Neue'] text-[17px] tracking-[0.1em] text-[var(--damage-cream)]">
+            {tabTitles[activeTab]}
+          </span>
+
+        </div>
+
+        {/* Contenido */}
+        <div className="flex-1 overflow-y-auto p-6 lg:px-8 lg:py-7 bg-[var(--damage-black)]">
+          {children}
+        </div>
+      </main>
+    </div>
   );
 }

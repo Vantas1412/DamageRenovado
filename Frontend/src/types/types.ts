@@ -1,5 +1,27 @@
 // types.ts
 
+// ─── TIPOS COMUNES ────────────────────────────────────────────────────────────
+
+export type TipoPrecio = 'unidad' | 'docena' | 'cien';
+
+// ─── CATEGORÍA & SUBCATEGORÍA ─────────────────────────────────────────────────
+
+export interface Categoria {
+  id: number;
+  nombre: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Subcategoria {
+  id: number;
+  categoria_id: number;
+  nombre: string;
+  created_at: string;
+  updated_at: string;
+  categoria?: Categoria;          // cuando se carga la relación
+}
+
 // ─── IMAGEN ──────────────────────────────────────────────────────────────────
 
 export interface Imagen {
@@ -15,18 +37,28 @@ export interface Imagen {
 
 export interface Producto {
   id: number;
-  categoria: string;
+  categoria_id: number;
+  subcategoria_id: number | null;
   descripcion: string;
-  precio: number;
+  precio_unidad: number | null;
+  precio_docena: number | null;
+  precio_cien: number | null;
   imagen_principal: number | null;
+  activo: boolean;                // añadido (soft delete)
   created_at: string;
   updated_at: string;
+
+  // Relaciones opcionales (cuando se incluyen con ->with())
+  categoria?: Categoria;
+  subcategoria?: Subcategoria | null;
+  imagenes?: Imagen[];
+
+  // Solo presente en show() o cuando se solicita explícitamente
+  precios_disponibles?: Record<TipoPrecio, number>;
 }
 
 export interface ProductoWithImagenes extends Omit<Producto, 'imagen_principal'> {
-  precio: number;
-  imagenes?: Imagen[];
-  imagen_principal: Imagen | null;
+  imagen_principal: Imagen | null; // objeto completo
 }
 
 // ─── TRABAJO ─────────────────────────────────────────────────────────────────
@@ -35,8 +67,8 @@ export interface Trabajo {
   id: number;
   nombre_cliente: string | null;
   descripcion: string | null;
-  fecha_inicio: string | null;   // ← NUEVO
-  fecha_entrega: string | null;  // ← NUEVO
+  fecha_inicio: string | null;
+  fecha_entrega: string | null;
   subtotal: number;
   descuento: number;
   adicional: number;
@@ -60,6 +92,7 @@ export interface TrabajoProducto {
   trabajo_id: number;
   producto_id: number;
   cantidad: number;
+  tipo_precio: TipoPrecio;
   precio_unitario: number;
   total_linea: number;
   producto?: ProductoWithImagenes;
@@ -86,8 +119,8 @@ export interface Cotizacion {
   id: number;
   cliente: string;
   descripcion: string | null;
-  fecha_inicio: string | null;   // ← NUEVO
-  fecha_entrega: string | null;  // ← NUEVO
+  fecha_inicio: string | null;
+  fecha_entrega: string | null;
   subtotal: number;
   descuento: number;
   adicional: number;
@@ -110,6 +143,7 @@ export interface CotizacionProducto {
   cotizacion_id: number;
   producto_id: number;
   cantidad: number;
+  tipo_precio: TipoPrecio;
   precio_unitario: number;
   total_linea: number;
   producto?: ProductoWithImagenes;
@@ -119,17 +153,24 @@ export interface CotizacionProducto {
 // ─── DTOs — PRODUCTO ─────────────────────────────────────────────────────────
 
 export interface CreateProductoDTO {
-  categoria: string;
+  categoria_id: number;               // antes era categoria: string
+  subcategoria_id?: number | null;    // nuevo, opcional
   descripcion: string;
-  precio: number;
+  precio_unidad?: number | null;
+  precio_docena?: number | null;
+  precio_cien?: number | null;
   imagen_principal?: number | null;
 }
 
 export interface UpdateProductoDTO {
-  categoria?: string;
+  categoria_id?: number;
+  subcategoria_id?: number | null;
   descripcion?: string;
-  precio?: number;
+  precio_unidad?: number | null;
+  precio_docena?: number | null;
+  precio_cien?: number | null;
   imagen_principal?: number | null;
+  activo?: boolean;                   // por si se quiere activar/desactivar
 }
 
 // ─── DTOs — IMAGEN ───────────────────────────────────────────────────────────
@@ -147,20 +188,20 @@ export interface UpdateImagenDTO {
 // ─── DTOs — TRABAJO ──────────────────────────────────────────────────────────
 
 export interface CreateTrabajoDTO {
-  nombre_cliente?: string;               // opcional, según implementación
+  nombre_cliente?: string;
   descripcion?: string | null;
-  fecha_inicio?: string | null;         // ← NUEVO
-  fecha_entrega?: string | null;        // ← NUEVO
+  fecha_inicio?: string | null;
+  fecha_entrega?: string | null;
   descuento?: number;
   adicional?: number;
   productos?: CreateTrabajoProductoInlineDTO[];
 }
 
 export interface UpdateTrabajoDTO {
-  nombre_cliente?: string | null ;
+  nombre_cliente?: string | null;
   descripcion?: string | null;
-  fecha_inicio?: string | null;         // ← NUEVO
-  fecha_entrega?: string | null;        // ← NUEVO
+  fecha_inicio?: string | null;
+  fecha_entrega?: string | null;
   descuento?: number;
   adicional?: number;
 }
@@ -171,17 +212,20 @@ export interface CreateTrabajoProductoDTO {
   trabajo_id: number;
   producto_id: number;
   cantidad: number;
+  tipo_precio: TipoPrecio;
   precio_unitario?: number;
 }
 
 export interface CreateTrabajoProductoInlineDTO {
   producto_id: number;
   cantidad: number;
+  tipo_precio: TipoPrecio;
   precio_unitario?: number;
 }
 
 export interface UpdateTrabajoProductoDTO {
   cantidad?: number;
+  tipo_precio?: TipoPrecio;
   precio_unitario?: number;
 }
 
@@ -199,19 +243,21 @@ export interface UpdatePagoDTO {
   metodo?: string | null;
   notas?: string | null;
 }
+
 export interface CreatePagoResponse {
   pago: Pago;
   saldo: number;
   pagado_completo: boolean;
-  trabajo?: Trabajo; // maybe the updated work
+  trabajo?: Trabajo;
 }
+
 // ─── DTOs — COTIZACION ───────────────────────────────────────────────────────
 
 export interface CreateCotizacionDTO {
   cliente: string;
   descripcion?: string | null;
-  fecha_inicio?: string | null;        // ← NUEVO
-  fecha_entrega?: string | null;       // ← NUEVO
+  fecha_inicio?: string | null;
+  fecha_entrega?: string | null;
   descuento?: number;
   adicional?: number;
   estado?: CotizacionEstado;
@@ -221,8 +267,8 @@ export interface CreateCotizacionDTO {
 export interface UpdateCotizacionDTO {
   cliente?: string;
   descripcion?: string | null;
-  fecha_inicio?: string | null;        // ← NUEVO
-  fecha_entrega?: string | null;       // ← NUEVO
+  fecha_inicio?: string | null;
+  fecha_entrega?: string | null;
   descuento?: number;
   adicional?: number;
   estado?: CotizacionEstado;
@@ -234,17 +280,20 @@ export interface CreateCotizacionProductoDTO {
   cotizacion_id: number;
   producto_id: number;
   cantidad: number;
+  tipo_precio: TipoPrecio;
   precio_unitario?: number;
 }
 
 export interface CreateCotizacionProductoInlineDTO {
   producto_id: number;
   cantidad: number;
+  tipo_precio: TipoPrecio;
   precio_unitario?: number;
 }
 
 export interface UpdateCotizacionProductoDTO {
   cantidad?: number;
+  tipo_precio?: TipoPrecio;
   precio_unitario?: number;
 }
 
